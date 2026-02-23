@@ -1,0 +1,11 @@
+services:
+  clinical_history_pg:
+    image: postgres:15.1
+    container_name: clinical_history_pg
+    restart: always
+    env_file:
+      - .env.development
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql

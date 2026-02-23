@@ -1,0 +1,32 @@
+import { Column, Entity, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
+import { BaseEntity } from '../../common/config/base.entity';
+import { DoctorEntity } from '../../doctor/entities/doctor.entity';
+@Entity('specialty_templates')
+export class SpecialtyTemplateEntity extends BaseEntity {
+  @Column()
+  name: string; // "Historia Clínica Neumonológica"
+
+  @Column()
+  specialty: string; // "NEUMONOLOGIA"
+
+  @Column({ type: 'jsonb' })
+  estructura: {
+    secciones: Array<{
+      titulo: string;
+      campos: Array<{
+        id: string;
+        label: string;
+        tipo: 'text' | 'textarea' | 'number' | 'select' | 'radio' | 'checkbox' | 'date';
+        opciones?: string[]; // para select/radio
+        required: boolean;
+        placeholder?: string;
+        layout?: 'full' | 'half' | 'third'; // para el grid de shadcn
+      }>;
+    }>;
+  };
+
+  @ManyToOne(() => DoctorEntity, (doctor) => doctor.specialtyTemplates)
+  @JoinColumn({ name: 'doctorId' })
+  doctor: DoctorEntity
+
+}

@@ -1,0 +1,37 @@
+import { IsDateString, IsString, IsUUID, IsOptional, IsObject } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+
+export class CreateClinicalHistoryNoteDto {
+  @ApiProperty({ example: '2023-10-27T10:00:00Z', description: 'The date of the note' })
+  @IsDateString()
+  fecha: string;
+
+  @ApiProperty({ example: 'Patient reports feeling better', description: 'Subjective status of the patient' })
+  @IsString()
+  estadoSubjetivo: string;
+
+  @ApiPropertyOptional({ example: 'Reduced coughing', description: 'Changes in symptoms' })
+  @IsString()
+  @IsOptional()
+  cambiosSintomas?: string;
+
+  @ApiPropertyOptional({ example: { weight: 75, bp: '120/80' }, description: 'Follow-up data' })
+  @IsObject()
+  @IsOptional()
+  seguimiento?: Record<string, any>;
+
+  @ApiPropertyOptional({ example: { medication: 'Continue current medication' }, description: 'Adjusted plan' })
+  @IsObject()
+  @IsOptional()
+  planAjustado?: Record<string, any>;
+
+  @ApiPropertyOptional({ example: '2023-11-27T10:00:00Z', description: 'Date of the next appointment' })
+  @IsDateString()
+  @IsOptional()
+  proximaCita?: string;
+
+  @ApiProperty({ example: 'uuid-of-clinical-history', description: 'The ID of the clinical history this note belongs to' })
+  @IsUUID()
+  clinicalHistoryId: string;
+}
+
