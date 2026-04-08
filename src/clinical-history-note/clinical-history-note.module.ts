@@ -8,9 +8,7 @@ import { UsersModule } from 'src/users/users.module';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([
-      ClinicalHistoryNoteEntity,
-    ]),
+    TypeOrmModule.forFeature([ClinicalHistoryNoteEntity]),
     forwardRef(() => ClinicalHistoryModule),
     forwardRef(() => UsersModule),
   ],

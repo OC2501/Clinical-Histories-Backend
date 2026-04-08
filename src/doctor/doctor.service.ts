@@ -7,158 +7,283 @@ import { DoctorEntity } from './entities/doctor.entity';
 import { CreateDoctorDto } from './dto/create-doctor.dto';
 import { UpdateDoctorDto } from './dto/update-doctor.dto';
 import { UsersService } from 'src/users/users.service';
-
+import { PatientEntity } from 'src/patient/entities/patient.entity';
+import { AppointmentEntity } from 'src/appointment/entities/appointment.entity';
+import { Status } from 'src/common/enums/status';
+import { UserPayload } from 'src/common/types/users';
 
 @Injectable()
 export class DoctorService {
   constructor(
-      @InjectRepository(DoctorEntity)
-      private readonly DoctorRepository: Repository<DoctorEntity>,
-      private readonly usersService: UsersService,
-    ) {}
-  
-    async create(createDoctorDto: CreateDoctorDto, authUserId: string) {
-      // Ignoramos el userId del DTO y usamos el del token
-      const { userId: _, ...rest } = createDoctorDto;
-      try {
+    @InjectRepository(DoctorEntity)
+    public readonly DoctorRepository: Repository<DoctorEntity>,
+    private readonly usersService: UsersService,
+  ) { }
 
-      const user = await this.usersService.findOne(authUserId);
-        if(!user){
+  async create(createDoctorDto: CreateDoctorDto, authUser: UserPayload) {
+    const { userId, ...rest } = createDoctorDto;
+    const { id: authUserId, role } = authUser;
+
+    try {
+      // Si no es ADMIN, forzamos que el perfil sea para el propio usuario
+      let targetUserId = userId;
+      if (role !== 'ADMIN' || !userId) {
+        targetUserId = authUserId;
+      }
+
+      const user = await this.usersService.findOne(targetUserId);
+      if (!user) {
         throw new ManagerError({
           type: 'NOT_FOUND',
           message: 'User not found!',
         });
-       }
+      }
 
-        const doctor = await this.DoctorRepository.save({
-          ...rest,
-          user: { id: authUserId },
+      // Verificar si ya existe un perfil de doctor para este usuario
+      const existingDoctor = await this.DoctorRepository.findOne({
+        where: { user: { id: targetUserId }, isActive: true },
+      });
+
+      if (existingDoctor) {
+        throw new ManagerError({
+          type: 'CONFLICT',
+          message: 'Doctor profile already exists for this user',
         });
-  
-        if (!doctor) {
-          throw new ManagerError({
-            type: 'CONFLICT',
-            message: 'Doctor not created!',
-          });
-        }
-  
-        return doctor;
-      } catch (error) {
-        ManagerError.createSignatureError(error.message);
       }
+
+      const doctor = await this.DoctorRepository.save({
+        ...rest,
+        user: { id: targetUserId },
+      });
+
+      if (!doctor) {
+        throw new ManagerError({
+          type: 'CONFLICT',
+          message: 'Doctor not created!',
+        });
+      }
+
+      return doctor;
+    } catch (error) {
+      if (error instanceof Error && 'getStatus' in error) throw error;
+      ManagerError.createSignatureError(error.message);
     }
-  
-    async findAll(paginationDto: PaginationDto, user: any) {
-      const { page, limit } = paginationDto;
-      const skip = (page - 1) * limit;
+  }
+
+  async findAll(paginationDto: PaginationDto, user: UserPayload) {
+    const { page, limit } = paginationDto;
+    const skip = (page - 1) * limit;
+    const { id: userId, role } = user;
+
+    try {
+      const qb = this.DoctorRepository.createQueryBuilder('doctor')
+        .where('doctor.isActive = :isActive', { isActive: true })
+        .leftJoinAndSelect('doctor.user', 'user')
+        .take(limit)
+        .skip(skip);
+
+      if (role !== 'ADMIN') {
+        qb.andWhere('doctor.user.id = :userId', { userId });
+      }
+
+      const [data, total] = await qb.getManyAndCount();
+
+      const lastPage = Math.ceil(total / limit);
+
+      return {
+        data,
+        total,
+        page,
+        limit,
+        lastPage,
+      };
+    } catch (error) {
+      if (error instanceof Error && 'getStatus' in error) throw error;
+      ManagerError.createSignatureError(error.message);
+    }
+  }
+
+  async findOne(id: string, user?: UserPayload) {
+    try {
+      const qb = this.DoctorRepository.createQueryBuilder('doctor')
+        .where({ id, isActive: true })
+        .leftJoinAndSelect('doctor.user', 'user')
+        .leftJoinAndSelect('doctor.patients', 'patients')
+        .leftJoinAndSelect('doctor.appointments', 'appointments')
+        .leftJoinAndSelect('doctor.schedules', 'schedules')
+        .leftJoinAndSelect('doctor.clinicalHistories', 'clinicalHistories')
+        .leftJoinAndSelect('doctor.specialtyTemplates', 'specialtyTemplates');
+
+      if (user && user.role !== 'ADMIN') {
+        qb.andWhere('doctor.user.id = :userId', { userId: user.id });
+      }
+
+      const doctor = await qb.getOne();
+
+      if (!doctor) {
+        throw new ManagerError({
+          type: 'NOT_FOUND',
+          message: 'Doctor not found',
+        });
+      }
+
+      return doctor;
+    } catch (error) {
+      if (error instanceof Error && 'getStatus' in error) throw error;
+      ManagerError.createSignatureError(error.message);
+    }
+  }
+
+  async getDashboard(user: UserPayload) {
+    try {
       const { id: userId, role } = user;
-      
-        try {
-        const qb = this.DoctorRepository.createQueryBuilder('doctor')
-            .where('doctor.isActive = :isActive', { isActive: true })
-            .leftJoinAndSelect('doctor.user', 'user')
-            .leftJoinAndSelect('doctor.patients', 'patients')
-            .leftJoinAndSelect('doctor.appointments', 'appointments')
-            .leftJoinAndSelect('doctor.schedules', 'schedules')
-            .leftJoinAndSelect('doctor.clinicalHistories', 'clinicalHistories')
-            .leftJoinAndSelect('doctor.specialtyTemplates', 'specialtyTemplates')
-            .take(limit)
-            .skip(skip);
 
-        if (role !== 'ADMIN') {
-          qb.andWhere('doctor.user.id = :userId', { userId });
-        }
-
-        const [data, total] = await qb.getManyAndCount();
-  
-        const lastPage = Math.ceil(total / limit);
-  
-        return {
-          data,
-          total,
-          page,
-          limit,
-          lastPage,
-        };
-      } catch (error) {
-        ManagerError.createSignatureError(error.message);
-      }
-    }
-  
-    
-  
-    async findOne(id: string, user?: any) {
-      try {
-        const qb = this.DoctorRepository.createQueryBuilder('doctor')
-          .where({ id, isActive: true })
-          .leftJoinAndSelect('doctor.user', 'user')
-          .leftJoinAndSelect('doctor.patients', 'patients')
-          .leftJoinAndSelect('doctor.appointments', 'appointments')
-          .leftJoinAndSelect('doctor.schedules', 'schedules')
-          .leftJoinAndSelect('doctor.clinicalHistories', 'clinicalHistories')
-          .leftJoinAndSelect('doctor.specialtyTemplates', 'specialtyTemplates');
-
-        if (user && user.role !== 'ADMIN') {
-          qb.andWhere('doctor.user.id = :userId', { userId: user.id });
-        }
-
-        const doctor = await qb.getOne();
-        
+      // 1. Get Doctor ID if not admin
+      let doctorId: string | null = null;
+      if (role !== 'ADMIN') {
+        const doctor = await this.DoctorRepository.findOne({
+          where: { user: { id: userId }, isActive: true },
+          select: ['id'],
+        });
         if (!doctor) {
+          if (role === 'DOCTOR') {
+            return {
+              status: { statusCode: 200, statusMsg: 'OK', error: null },
+              data: {
+                totalPatients: 0,
+                todayAppointments: 0,
+                pendingAppointments: 0,
+                appointmentsByStatus: {},
+              },
+            };
+          }
           throw new ManagerError({
             type: 'NOT_FOUND',
-            message: 'Doctor not found',
+            message: 'Doctor profile not found',
           });
         }
-      
-         return doctor;
-      } catch (error) {
-        ManagerError.createSignatureError(error.message);
+        doctorId = doctor.id;
       }
-    }
-  
-    async update(id: string, updateDoctorDto: UpdateDoctorDto, user: any){
-      try {
-        // Verificar propiedad
-        await this.findOne(id, user);
 
-        const doctor = await this.DoctorRepository.update(
-          { id, isActive: true },
-          updateDoctorDto,
-        );
-        if (doctor.affected === 0) {
-          throw new ManagerError({
-            type: 'NOT_FOUND',
-            message: 'Doctor not found',
-          });
-        }
-  
-        return doctor;
-      } catch (error) {
-        ManagerError.createSignatureError(error.message);
+      // 2. Count Patients
+      const patientQb = this.DoctorRepository.manager
+        .createQueryBuilder(PatientEntity, 'patient')
+        .leftJoin('patient.doctor', 'doctor')
+        .where('patient.isActive = :isActive', { isActive: true });
+      if (doctorId) {
+        patientQb.andWhere('doctor.id = :doctorId', { doctorId });
       }
-    }
-  
-    async remove(id: string, user: any) {
-      try {
-        // Verificar propiedad
-        await this.findOne(id, user);
+      const totalPatients = await patientQb.getCount();
 
-        const doctor = await this.DoctorRepository.update(
-          { id, isActive: true },
-          { isActive: false },
-        );
-        if (doctor.affected === 0) {
-          throw new ManagerError({
-            type: 'NOT_FOUND',
-            message: 'Doctor not found',
-          });
-        }
-  
-        
-        return doctor;
-      } catch (error) {
-        ManagerError.createSignatureError(error.message);
+      // 3. Appointments Stats
+      const todayStart = new Date();
+      todayStart.setHours(0, 0, 0, 0);
+      const todayEnd = new Date();
+      todayEnd.setHours(23, 59, 59, 999);
+
+      const appointmentQb = this.DoctorRepository.manager
+        .createQueryBuilder(AppointmentEntity, 'appointment')
+        .leftJoin('appointment.doctor', 'doctor')
+        .where('appointment.isActive = :isActive', { isActive: true });
+
+      if (doctorId) {
+        appointmentQb.andWhere('doctor.id = :doctorId', { doctorId });
       }
+
+      // Today's appointments count
+      const todayAppointments = await appointmentQb
+        .clone()
+        .andWhere('appointment.startTime BETWEEN :start AND :end', {
+          start: todayStart,
+          end: todayEnd,
+        })
+        .getCount();
+
+      // Pending appointments count
+      const pendingAppointments = await appointmentQb
+        .clone()
+        .andWhere('appointment.status = :status', { status: Status.SCHEDULED })
+        .getCount();
+
+      // Appointments by status
+      const statusStats = await appointmentQb
+        .clone()
+        .select('appointment.status', 'status')
+        .addSelect('COUNT(appointment.id)', 'count')
+        .groupBy('appointment.status')
+        .getRawMany();
+
+      const appointmentsByStatus = statusStats.reduce((acc, curr) => {
+        acc[curr.status] = parseInt(curr.count, 10);
+        return acc;
+      }, {});
+
+      return {
+        status: {
+          statusCode: 200,
+          statusMsg: 'OK',
+          error: null,
+        },
+        data: {
+          totalPatients,
+          todayAppointments,
+          pendingAppointments,
+          appointmentsByStatus,
+        },
+      };
+    } catch (error) {
+      if (error instanceof Error && 'getStatus' in error) throw error;
+      ManagerError.createSignatureError(error.message);
     }
+  }
+
+  async update(
+    id: string,
+    updateDoctorDto: UpdateDoctorDto,
+    user: UserPayload,
+  ) {
+    try {
+      // Verificar propiedad
+      await this.findOne(id, user);
+
+      const result = await this.DoctorRepository.update(
+        { id, isActive: true },
+        updateDoctorDto,
+      );
+      if (result.affected === 0) {
+        throw new ManagerError({
+          type: 'NOT_FOUND',
+          message: 'Doctor not found',
+        });
+      }
+
+      return await this.findOne(id, user);
+    } catch (error) {
+      if (error instanceof Error && 'getStatus' in error) throw error;
+      ManagerError.createSignatureError(error.message);
+    }
+  }
+
+  async remove(id: string, user: UserPayload) {
+    try {
+      // Verificar propiedad
+      const doctor = await this.findOne(id, user);
+
+      const result = await this.DoctorRepository.update(
+        { id, isActive: true },
+        { isActive: false },
+      );
+      if (result.affected === 0) {
+        throw new ManagerError({
+          type: 'NOT_FOUND',
+          message: 'Doctor not found',
+        });
+      }
+
+      return { ...doctor, isActive: false };
+    } catch (error) {
+      if (error instanceof Error && 'getStatus' in error) throw error;
+      ManagerError.createSignatureError(error.message);
+    }
+  }
 }

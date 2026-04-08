@@ -1,10 +1,9 @@
-import { Column, Entity, JoinColumn, ManyToOne } from "typeorm";
-import { BaseEntity } from "../../common/config/base.entity";
-import { UserEntity } from "../../users/entities/user.entity";
+import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
+import { BaseEntity } from '../../common/config/base.entity';
+import { UserEntity } from '../../users/entities/user.entity';
 
 @Entity('configurations')
-export class ConfigurationEntity extends BaseEntity{
-    
+export class ConfigurationEntity extends BaseEntity {
   @Column({ unique: true })
   clave: string;
 
@@ -14,7 +13,9 @@ export class ConfigurationEntity extends BaseEntity{
   @Column({ nullable: true })
   descripcion: string;
 
-  @ManyToOne(() => UserEntity, (user) => user.configurations, { onDelete: 'CASCADE' })
+  @ManyToOne(() => UserEntity, (user) => user.configurations, {
+    onDelete: 'CASCADE',
+  })
   @JoinColumn({ name: 'user_id' })
   user: UserEntity;
 }

@@ -3,7 +3,7 @@ import { Entity, Column, ManyToOne, JoinColumn, OneToMany } from 'typeorm';
 import { BaseEntity } from '../../common/config/base.entity';
 import { PatientEntity } from '../../patient/entities/patient.entity';
 import { DoctorEntity } from '../../doctor/entities/doctor.entity';
-import { ClinicalHistoryNoteEntity } from '../../clinical-history-note/entities/clinical-history-note.entity'; 
+import { ClinicalHistoryNoteEntity } from '../../clinical-history-note/entities/clinical-history-note.entity';
 
 @Entity('clinical_histories')
 export class ClinicalHistoryEntity extends BaseEntity {
@@ -25,6 +25,9 @@ export class ClinicalHistoryEntity extends BaseEntity {
 
   @Column({ type: 'jsonb', nullable: true })
   antecedentesPersonales: any; // Estructura común pero flexible
+
+  @Column({ type: 'jsonb', nullable: true })
+  antecedentesFamiliares: any;
 
   @Column({ type: 'jsonb', nullable: true })
   habitos: any;
@@ -56,6 +59,8 @@ export class ClinicalHistoryEntity extends BaseEntity {
   @JoinColumn({ name: 'doctorId' })
   doctor: DoctorEntity;
 
-  @OneToMany(() => ClinicalHistoryNoteEntity, (note) => note.clinicalHistory, { cascade: true })
+  @OneToMany(() => ClinicalHistoryNoteEntity, (note) => note.clinicalHistory, {
+    cascade: true,
+  })
   notes: ClinicalHistoryNoteEntity[];
 }

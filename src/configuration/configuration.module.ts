@@ -6,10 +6,7 @@ import { ConfigurationEntity } from './entities/configuration.entity';
 import { UsersModule } from 'src/users/users.module';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([ConfigurationEntity]),
-    UsersModule,
-  ],
+  imports: [TypeOrmModule.forFeature([ConfigurationEntity]), UsersModule],
   controllers: [ConfigurationController],
   providers: [ConfigurationService],
   exports: [ConfigurationService],

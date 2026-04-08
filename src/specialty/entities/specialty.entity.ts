@@ -16,7 +16,14 @@ export class SpecialtyTemplateEntity extends BaseEntity {
       campos: Array<{
         id: string;
         label: string;
-        tipo: 'text' | 'textarea' | 'number' | 'select' | 'radio' | 'checkbox' | 'date';
+        tipo:
+          | 'text'
+          | 'textarea'
+          | 'number'
+          | 'select'
+          | 'radio'
+          | 'checkbox'
+          | 'date';
         opciones?: string[]; // para select/radio
         required: boolean;
         placeholder?: string;
@@ -27,6 +34,5 @@ export class SpecialtyTemplateEntity extends BaseEntity {
 
   @ManyToOne(() => DoctorEntity, (doctor) => doctor.specialtyTemplates)
   @JoinColumn({ name: 'doctorId' })
-  doctor: DoctorEntity
-
+  doctor: DoctorEntity;
 }

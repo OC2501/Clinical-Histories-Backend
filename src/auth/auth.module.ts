@@ -6,11 +6,10 @@ import { AuthGuard } from './guards/auth.guard';
 import { RoleGuard } from './guards/role.guard';
 import { UsersModule } from 'src/users/users.module';
 
-
 @Module({
   controllers: [AuthController],
   providers: [AuthService, JwtService, AuthGuard, RoleGuard],
-    imports: [
+  imports: [
     UsersModule,
     JwtModule.register({
       global: true,
@@ -18,6 +17,6 @@ import { UsersModule } from 'src/users/users.module';
       signOptions: { expiresIn: '60s' },
     }),
   ],
-    exports: [AuthService, AuthGuard, RoleGuard],
+  exports: [AuthService, AuthGuard, RoleGuard],
 })
 export class AuthModule {}

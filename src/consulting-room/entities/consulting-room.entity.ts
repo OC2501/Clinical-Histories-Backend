@@ -14,9 +14,9 @@ export class ConsultingRoomEntity extends BaseEntity {
   @Column({ default: true })
   disponible: boolean;
 
-  @OneToMany(() => ScheduleEntity, schedule => schedule.consultingRoom)
+  @OneToMany(() => ScheduleEntity, (schedule) => schedule.consultingRoom)
   schedules: ScheduleEntity[];
 
-  @ManyToOne(() => UserEntity, user => user.consultingRooms, { eager: false })
-  user: UserEntity ;
+  @ManyToOne(() => UserEntity, (user) => user.consultingRooms, { eager: false })
+  user: UserEntity;
 }

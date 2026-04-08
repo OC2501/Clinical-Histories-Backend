@@ -7,7 +7,6 @@ import { UsersModule } from 'src/users/users.module';
 import { DoctorModule } from 'src/doctor/doctor.module';
 import { ClinicalHistoryModule } from 'src/clinical-history/clinical-history.module';
 
-
 @Module({
   imports: [
     TypeOrmModule.forFeature([PatientEntity]),

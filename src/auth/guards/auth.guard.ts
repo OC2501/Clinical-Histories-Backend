@@ -7,11 +7,8 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Request } from 'express';
-import { OmitPassword } from '../../common/types/users'; 
+import { OmitPassword } from '../../common/types/users';
 import { UsersService } from '../../users/users.service';
-// ManagerError is not used here to produce HTTP responses; use HttpExceptions directly
-import { ApiOneResponse } from './../../common/interfaces/api-response.interface';
-import { UserEntity } from './../../users/entities/user.entity';
 
 const UNAUTHORIZED_ERROR = new UnauthorizedException('Unauthorized!');
 
@@ -28,7 +25,7 @@ export class AuthGuard implements CanActivate {
     if (!token) {
       throw UNAUTHORIZED_ERROR;
     }
-    
+
     try {
       const payload = await this.verifyToken(token);
 

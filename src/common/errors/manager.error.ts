@@ -12,25 +12,36 @@ export class ManagerError extends Error {
   }
 
   static createSignatureError(message: string) {
-    const name = message.split(' :: ')[0];
-    const description = message.split(' :: ')[1];
+    let name: string = 'INTERNAL_SERVER_ERROR';
+    let description: string = message;
 
-    const statusCode = HttpStatus[name] !== undefined ? HttpStatus[name] : HttpStatus.INTERNAL_SERVER_ERROR;
-
-    if (name) {
-      throw new HttpException(
-        {
-          error: name,
-          statusCode: statusCode,
-          message: description,
-        },
-        statusCode,
-        {
-          cause: new Error(message),
-        },
-      );
+    // Detectar conflictos comunes de BD
+    if (message.includes('duplicate key value') || message.includes('23505')) {
+      name = 'CONFLICT';
+      description = 'El registro ya existe (valor duplicado)';
+    } else {
+      const parts = message.split(' :: ');
+      if (parts.length > 1) {
+        name = parts[0];
+        description = parts[1];
+      }
     }
 
-    throw new HttpException(message, HttpStatus.INTERNAL_SERVER_ERROR);
+    const statusCode =
+      HttpStatus[name] !== undefined
+        ? HttpStatus[name]
+        : HttpStatus.INTERNAL_SERVER_ERROR;
+
+    throw new HttpException(
+      {
+        error: name,
+        statusCode: statusCode,
+        message: description,
+      },
+      statusCode,
+      {
+        cause: new Error(message),
+      },
+    );
   }
 }

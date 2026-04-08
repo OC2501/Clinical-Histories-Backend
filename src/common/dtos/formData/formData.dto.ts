@@ -10,14 +10,17 @@ export class FormDataDto {
   @IsOptional()
   enfermedadActual?: string;
 
-  @IsObject()
   @IsOptional()
-  antecedentesPersonales?: Record<string, any>;
+  antecedentesPersonales?: string | Record<string, any>;
+
+  @IsOptional()
+  @IsString()
+  antecedentesFamiliares?: string;
 
   @IsArray()
   @IsOptional()
   diagnosticos?: string[];
-  
+
   @IsObject()
   @IsOptional()
   planManejo?: Record<string, any>;
@@ -26,9 +29,8 @@ export class FormDataDto {
   @IsOptional()
   datosEspecificos?: Record<string, any>;
 
-  @IsObject()
   @IsOptional()
-  habitos?: Record<string, any>;
+  habitos?: string | Record<string, any>;
 
   @IsObject()
   @IsOptional()

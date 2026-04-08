@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { CreateAuthDto } from './dto/create-auth.dto';
-import { LoginAuthDto } from './dto/login-auth.dto'; 
+import { LoginAuthDto } from './dto/login-auth.dto';
 import { UsersService } from '../users/users.service';
 import { ManagerError } from './../common/errors/manager.error';
 import { OmitPassword } from '../common/types/users';
@@ -27,7 +27,9 @@ export class AuthService {
     }
   }
 
-  async login(loginAuthDto: LoginAuthDto,): Promise<{ user: OmitPassword; token: string }> {
+  async login(
+    loginAuthDto: LoginAuthDto,
+  ): Promise<{ user: OmitPassword; token: string }> {
     const { email, password } = loginAuthDto;
     try {
       const user = await this.usersService.findOneByEmail(email);

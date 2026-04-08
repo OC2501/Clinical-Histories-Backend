@@ -1,10 +1,16 @@
-import { Column, CreateDateColumn, Entity, ManyToOne, OneToMany } from "typeorm";
-import { BaseEntity } from "../../common/config/base.entity";
-import { UserEntity } from "../../users/entities/user.entity";
-import { DoctorEntity } from "../../doctor/entities/doctor.entity";
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  ManyToOne,
+  OneToMany,
+} from 'typeorm';
+import { BaseEntity } from '../../common/config/base.entity';
+import { UserEntity } from '../../users/entities/user.entity';
+import { DoctorEntity } from '../../doctor/entities/doctor.entity';
 import { AppointmentEntity } from '../../appointment/entities/appointment.entity';
-import { Gender } from "../../common/enums/gender";
-import { ClinicalHistoryEntity } from "../../clinical-history/entities/clinical-history.entity";
+import { Gender } from '../../common/enums/gender';
+import { ClinicalHistoryEntity } from '../../clinical-history/entities/clinical-history.entity';
 
 @Entity('patients')
 export class PatientEntity extends BaseEntity {
@@ -17,7 +23,7 @@ export class PatientEntity extends BaseEntity {
   @Column({ type: 'date' })
   birthDate: Date;
 
-  @Column({ type: 'enum', enum: Gender})
+  @Column({ type: 'enum', enum: Gender })
   gender: Gender;
 
   @Column({ nullable: true })
@@ -34,7 +40,9 @@ export class PatientEntity extends BaseEntity {
   createdBy: UserEntity;
 
   // A QUIEN PERTENECE (Doctor asignado)
-  @ManyToOne(() => DoctorEntity, (doctor) => doctor.patients, { onDelete: 'SET NULL' })
+  @ManyToOne(() => DoctorEntity, (doctor) => doctor.patients, {
+    onDelete: 'SET NULL',
+  })
   doctor: DoctorEntity;
 
   // Historiales clínicos de este paciente

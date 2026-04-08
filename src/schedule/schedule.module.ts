@@ -12,9 +12,8 @@ import { forwardRef } from '@nestjs/common';
   imports: [
     TypeOrmModule.forFeature([ScheduleEntity]),
     UsersModule,
-    forwardRef(() =>  DoctorModule),
-    forwardRef(() =>  ConsultingRoomModule),
-
+    forwardRef(() => DoctorModule),
+    forwardRef(() => ConsultingRoomModule),
   ],
   controllers: [ScheduleController],
   providers: [ScheduleService],

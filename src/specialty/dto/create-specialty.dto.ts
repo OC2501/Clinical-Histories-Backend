@@ -2,7 +2,10 @@ import { IsString, IsOptional, IsUUID } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateSpecialtyDto {
-  @ApiProperty({ example: 'Cardiology Template', description: 'The name of the specialty template' })
+  @ApiProperty({
+    example: 'Cardiology Template',
+    description: 'The name of the specialty template',
+  })
   @IsString()
   name: string;
 
@@ -36,7 +39,14 @@ export class CreateSpecialtyDto {
       campos: Array<{
         id: string;
         label: string;
-        tipo: 'text' | 'textarea' | 'number' | 'select' | 'radio' | 'checkbox' | 'date';
+        tipo:
+        | 'text'
+        | 'textarea'
+        | 'number'
+        | 'select'
+        | 'radio'
+        | 'checkbox'
+        | 'date';
         opciones?: string[];
         required: boolean;
         placeholder?: string;
@@ -45,7 +55,10 @@ export class CreateSpecialtyDto {
     }>;
   };
 
-  @ApiProperty({ example: 'uuid-of-doctor', description: 'The ID of the doctor associated with this specialty' })
+  @ApiProperty({
+    example: 'uuid-of-doctor',
+    description: 'The ID of the doctor associated with this specialty',
+  })
   @IsUUID()
   doctorId: string;
 }

@@ -1,9 +1,9 @@
-import { BaseEntity } from "../../common/config/base.entity";
-import { PatientEntity } from "../../patient/entities/patient.entity";
-import { DoctorEntity } from "../../doctor/entities/doctor.entity";
-import { ConsultingRoomEntity } from "../../consulting-room/entities/consulting-room.entity";
-import { Column, Entity, JoinColumn, ManyToOne } from "typeorm";
-import { Status } from "../../common/enums/status";
+import { BaseEntity } from '../../common/config/base.entity';
+import { PatientEntity } from '../../patient/entities/patient.entity';
+import { DoctorEntity } from '../../doctor/entities/doctor.entity';
+import { ConsultingRoomEntity } from '../../consulting-room/entities/consulting-room.entity';
+import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
+import { Status } from '../../common/enums/status';
 
 @Entity('appointments')
 export class AppointmentEntity extends BaseEntity {

@@ -6,14 +6,12 @@ import {
   PUBLIC_KEY,
   ROLES_KEY,
 } from './../../common/constants/keys-roles.constants';
-import { UserRole } from './../../common/enums/roles'; 
+import { UserRole } from './../../common/enums/roles';
 import { ManagerError } from './../../common/errors/manager.error';
 
 @Injectable()
 export class RoleGuard implements CanActivate {
-  constructor(
-    private readonly reflector: Reflector,
-  ) {}
+  constructor(private readonly reflector: Reflector) {}
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<Request>();
     const isAdmin = this.reflector.get<string>(ADMIN_KEY, context.getHandler());
@@ -45,16 +43,16 @@ export class RoleGuard implements CanActivate {
         }
         throw UNAUTHORIZED_ERROR;
       }
-      
+
       if (user.role === UserRole.ADMIN) {
         return true;
       }
-      
+
       const isAuth = isRoles.includes(user.role);
       if (!isAuth) {
         throw UNAUTHORIZED_ERROR;
       }
-      
+
       return true;
     } catch (error) {
       ManagerError.createSignatureError(error.message);

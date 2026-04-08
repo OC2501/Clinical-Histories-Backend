@@ -1,6 +1,6 @@
 import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
 import { BaseEntity } from '../../common/config/base.entity';
-import { ClinicalHistoryEntity } from '../../clinical-history/entities/clinical-history.entity'; 
+import { ClinicalHistoryEntity } from '../../clinical-history/entities/clinical-history.entity';
 @Entity('clinical_history_notes')
 export class ClinicalHistoryNoteEntity extends BaseEntity {
   @Column({ type: 'date' })
@@ -21,5 +21,4 @@ export class ClinicalHistoryNoteEntity extends BaseEntity {
   @ManyToOne(() => ClinicalHistoryEntity, (history) => history.notes)
   @JoinColumn({ name: 'clinicalHistoryId' })
   clinicalHistory: ClinicalHistoryEntity;
-
 }

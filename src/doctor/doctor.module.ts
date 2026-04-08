@@ -10,12 +10,11 @@ import { AppointmentModule } from 'src/appointment/appointment.module';
 import { ClinicalHistoryModule } from 'src/clinical-history/clinical-history.module';
 import { SpecialtyModule } from 'src/specialty/specialty.module';
 
-
 @Module({
   imports: [
     TypeOrmModule.forFeature([DoctorEntity]),
     UsersModule,
-    forwardRef(() => PatientModule,),
+    forwardRef(() => PatientModule),
     forwardRef(() => ScheduleModule),
     forwardRef(() => AppointmentModule),
     forwardRef(() => ClinicalHistoryModule),

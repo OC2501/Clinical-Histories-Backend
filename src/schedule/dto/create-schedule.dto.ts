@@ -1,24 +1,46 @@
-import { IsNumber, IsString, IsBoolean, IsUUID, IsOptional, Min, Max, Matches } from 'class-validator';
+import {
+  IsNumber,
+  IsString,
+  IsBoolean,
+  IsUUID,
+  IsOptional,
+  Min,
+  Max,
+  Matches,
+} from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class CreateScheduleDto {
-  @ApiProperty({ description: 'El día de la semana (0=Domingo, 6=Sábado)', example: 1, minimum: 0, maximum: 6 })
+  @ApiProperty({
+    description: 'El día de la semana (0=Domingo, 6=Sábado)',
+    example: 1,
+    minimum: 0,
+    maximum: 6,
+  })
   @IsNumber()
   @Min(0, { message: 'El día debe ser entre 0 (Domingo) y 6 (Sábado)' })
   @Max(6, { message: 'El día debe ser entre 0 (Domingo) y 6 (Sábado)' })
   diaSemana: number;
 
-  @ApiProperty({ description: 'Hora de inicio en formato HH:MM', example: '08:00', pattern: '^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$' })
+  @ApiProperty({
+    description: 'Hora de inicio en formato HH:MM',
+    example: '08:00',
+    pattern: '^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$',
+  })
   @IsString()
-  @Matches(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, { 
-    message: 'La hora debe estar en formato HH:MM (ej. 09:00, 14:30)' 
+  @Matches(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, {
+    message: 'La hora debe estar en formato HH:MM (ej. 09:00, 14:30)',
   })
   horaInicio: string;
 
-  @ApiProperty({ description: 'Hora de fin en formato HH:MM', example: '17:00', pattern: '^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$' })
+  @ApiProperty({
+    description: 'Hora de fin en formato HH:MM',
+    example: '17:00',
+    pattern: '^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$',
+  })
   @IsString()
-  @Matches(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, { 
-    message: 'La hora debe estar en formato HH:MM (ej. 09:00, 14:30)' 
+  @Matches(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, {
+    message: 'La hora debe estar en formato HH:MM (ej. 09:00, 14:30)',
   })
   horaFin: string;
 
@@ -26,7 +48,10 @@ export class CreateScheduleDto {
   @IsUUID()
   doctorId: string;
 
-  @ApiProperty({ description: 'ID del consultorio', example: 'uuid-del-consultorio' })
+  @ApiProperty({
+    description: 'ID del consultorio',
+    example: 'uuid-del-consultorio',
+  })
   @IsUUID()
   consultingRoomId: string;
 }
