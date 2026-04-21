@@ -39,7 +39,11 @@ export class DoctorController {
 
   @Post()
   @ApiOperation({ summary: 'Create a doctor' })
-  @ApiResponse({ status: 201, description: 'Doctor created successfully', type: DoctorEntity })
+  @ApiResponse({
+    status: 201,
+    description: 'Doctor created successfully',
+    type: DoctorEntity,
+  })
   @ApiResponse({ status: 400, description: 'Bad request' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })
@@ -52,7 +56,11 @@ export class DoctorController {
 
   @Get()
   @ApiOperation({ summary: 'Get all doctors' })
-  @ApiResponse({ status: 200, description: 'Get all doctors', type: [DoctorEntity] })
+  @ApiResponse({
+    status: 200,
+    description: 'Get all doctors',
+    type: [DoctorEntity],
+  })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })
   findAll(
@@ -73,7 +81,12 @@ export class DoctorController {
 
   @Get(':id')
   @ApiOperation({ summary: 'Get doctor by id' })
-  @ApiParam({ name: 'id', description: 'Doctor ID', type: 'string', format: 'uuid' })
+  @ApiParam({
+    name: 'id',
+    description: 'Doctor ID',
+    type: 'string',
+    format: 'uuid',
+  })
   @ApiResponse({ status: 200, description: 'Doctor found', type: DoctorEntity })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })
@@ -87,8 +100,17 @@ export class DoctorController {
 
   @Patch(':id')
   @ApiOperation({ summary: 'Update doctor' })
-  @ApiParam({ name: 'id', description: 'Doctor ID', type: 'string', format: 'uuid' })
-  @ApiResponse({ status: 200, description: 'Doctor updated successfully', type: DoctorEntity })
+  @ApiParam({
+    name: 'id',
+    description: 'Doctor ID',
+    type: 'string',
+    format: 'uuid',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Doctor updated successfully',
+    type: DoctorEntity,
+  })
   @ApiResponse({ status: 400, description: 'Bad request' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })
@@ -103,7 +125,12 @@ export class DoctorController {
 
   @Delete(':id')
   @ApiOperation({ summary: 'Delete doctor' })
-  @ApiParam({ name: 'id', description: 'Doctor ID', type: 'string', format: 'uuid' })
+  @ApiParam({
+    name: 'id',
+    description: 'Doctor ID',
+    type: 'string',
+    format: 'uuid',
+  })
   @ApiResponse({ status: 200, description: 'Doctor deleted successfully' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })

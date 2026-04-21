@@ -36,7 +36,11 @@ export class PatientController {
 
   @Post()
   @ApiOperation({ summary: 'Create a patient' })
-  @ApiResponse({ status: 201, description: 'Patient created successfully', type: PatientEntity })
+  @ApiResponse({
+    status: 201,
+    description: 'Patient created successfully',
+    type: PatientEntity,
+  })
   @ApiResponse({ status: 400, description: 'Bad request' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })
@@ -49,7 +53,11 @@ export class PatientController {
 
   @Get()
   @ApiOperation({ summary: 'Get all patients' })
-  @ApiResponse({ status: 200, description: 'Get all patients', type: [PatientEntity] })
+  @ApiResponse({
+    status: 200,
+    description: 'Get all patients',
+    type: [PatientEntity],
+  })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })
   findAll(
@@ -61,8 +69,17 @@ export class PatientController {
 
   @Get(':id')
   @ApiOperation({ summary: 'Get patient by id' })
-  @ApiParam({ name: 'id', description: 'Patient ID', type: 'string', format: 'uuid' })
-  @ApiResponse({ status: 200, description: 'Patient found', type: PatientEntity })
+  @ApiParam({
+    name: 'id',
+    description: 'Patient ID',
+    type: 'string',
+    format: 'uuid',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Patient found',
+    type: PatientEntity,
+  })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })
   @ApiResponse({ status: 404, description: 'Patient not found' })
@@ -75,8 +92,17 @@ export class PatientController {
 
   @Patch(':id')
   @ApiOperation({ summary: 'Update patient' })
-  @ApiParam({ name: 'id', description: 'Patient ID', type: 'string', format: 'uuid' })
-  @ApiResponse({ status: 200, description: 'Patient updated successfully', type: PatientEntity })
+  @ApiParam({
+    name: 'id',
+    description: 'Patient ID',
+    type: 'string',
+    format: 'uuid',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Patient updated successfully',
+    type: PatientEntity,
+  })
   @ApiResponse({ status: 400, description: 'Bad request' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })
@@ -91,7 +117,12 @@ export class PatientController {
 
   @Delete(':id')
   @ApiOperation({ summary: 'Delete patient' })
-  @ApiParam({ name: 'id', description: 'Patient ID', type: 'string', format: 'uuid' })
+  @ApiParam({
+    name: 'id',
+    description: 'Patient ID',
+    type: 'string',
+    format: 'uuid',
+  })
   @ApiResponse({ status: 200, description: 'Patient deleted successfully' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })

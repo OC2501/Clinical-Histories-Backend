@@ -38,7 +38,11 @@ export class ClinicalHistoryController {
 
   @Post()
   @ApiOperation({ summary: 'Create a clinical history' })
-  @ApiResponse({ status: 201, description: 'Clinical history created successfully', type: ClinicalHistoryEntity })
+  @ApiResponse({
+    status: 201,
+    description: 'Clinical history created successfully',
+    type: ClinicalHistoryEntity,
+  })
   @ApiResponse({ status: 400, description: 'Bad request' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })
@@ -54,7 +58,11 @@ export class ClinicalHistoryController {
 
   @Get()
   @ApiOperation({ summary: 'Get all clinical histories' })
-  @ApiResponse({ status: 200, description: 'Get all clinical histories', type: [ClinicalHistoryEntity] })
+  @ApiResponse({
+    status: 200,
+    description: 'Get all clinical histories',
+    type: [ClinicalHistoryEntity],
+  })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })
   findAll(
@@ -66,8 +74,17 @@ export class ClinicalHistoryController {
 
   @Get(':id')
   @ApiOperation({ summary: 'Get clinical history by id' })
-  @ApiParam({ name: 'id', description: 'Clinical History ID', type: 'string', format: 'uuid' })
-  @ApiResponse({ status: 200, description: 'Clinical history found', type: ClinicalHistoryEntity })
+  @ApiParam({
+    name: 'id',
+    description: 'Clinical History ID',
+    type: 'string',
+    format: 'uuid',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Clinical history found',
+    type: ClinicalHistoryEntity,
+  })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })
   @ApiResponse({ status: 404, description: 'Clinical history not found' })
@@ -80,8 +97,17 @@ export class ClinicalHistoryController {
 
   @Patch(':id')
   @ApiOperation({ summary: 'Update clinical history' })
-  @ApiParam({ name: 'id', description: 'Clinical History ID', type: 'string', format: 'uuid' })
-  @ApiResponse({ status: 200, description: 'Clinical history updated successfully', type: ClinicalHistoryEntity })
+  @ApiParam({
+    name: 'id',
+    description: 'Clinical History ID',
+    type: 'string',
+    format: 'uuid',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Clinical history updated successfully',
+    type: ClinicalHistoryEntity,
+  })
   @ApiResponse({ status: 400, description: 'Bad request' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })
@@ -100,8 +126,16 @@ export class ClinicalHistoryController {
 
   @Delete(':id')
   @ApiOperation({ summary: 'Delete clinical history' })
-  @ApiParam({ name: 'id', description: 'Clinical History ID', type: 'string', format: 'uuid' })
-  @ApiResponse({ status: 200, description: 'Clinical history deleted successfully' })
+  @ApiParam({
+    name: 'id',
+    description: 'Clinical History ID',
+    type: 'string',
+    format: 'uuid',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Clinical history deleted successfully',
+  })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })
   @ApiResponse({ status: 404, description: 'Clinical history not found' })

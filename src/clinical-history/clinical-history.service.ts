@@ -12,6 +12,7 @@ import { PatientService } from 'src/patient/patient.service';
 import { PatientEntity } from 'src/patient/entities/patient.entity';
 import { UsersService } from 'src/users/users.service';
 import { UserPayload } from 'src/common/types/users';
+import { OrganizationRole, SystemRole } from 'src/common/enums/roles';
 
 @Injectable()
 export class ClinicalHistoryService {
@@ -21,7 +22,7 @@ export class ClinicalHistoryService {
     private readonly doctorService: DoctorService,
     private readonly patientService: PatientService,
     private readonly usersService: UsersService,
-  ) { }
+  ) {}
 
   async create(
     createClinicalHistoryDto: CreateClinicalHistoryDto,
@@ -44,7 +45,10 @@ export class ClinicalHistoryService {
 
       let doctor: DoctorEntity | undefined = undefined;
       if (finalDoctorId) {
-        doctor = await this.doctorService.findOne(finalDoctorId);
+        doctor = await this.doctorService.findOne(
+          finalDoctorId,
+          user as unknown as UserPayload,
+        );
         if (!doctor) {
           throw new ManagerError({
             type: 'NOT_FOUND',
@@ -90,7 +94,7 @@ export class ClinicalHistoryService {
   async findAll(paginationDto: PaginationDto, user: UserPayload) {
     const { page, limit } = paginationDto;
     const skip = (page - 1) * limit;
-    const { id: userId, role } = user;
+    const { id: userId, systemRole, organizationRole } = user;
 
     try {
       const qb = this.clinicalHistoryRepository
@@ -103,7 +107,20 @@ export class ClinicalHistoryService {
         .take(limit)
         .skip(skip);
 
-      if (role !== 'ADMIN') {
+      // 1. Filtrado por organización (vía paciente)
+      if (systemRole !== SystemRole.SUPERADMIN) {
+        qb.andWhere('patient.organization_id = :orgId', {
+          orgId: user['organization']?.id,
+        });
+      }
+
+      // 2. Visibilidad para NO admins
+      const isOrgAdmin =
+        systemRole === SystemRole.SUPERADMIN ||
+        organizationRole === OrganizationRole.ADMIN ||
+        organizationRole === OrganizationRole.OWNER;
+
+      if (!isOrgAdmin) {
         qb.andWhere('user_alias.id = :userId', { userId });
       }
 
@@ -125,17 +142,33 @@ export class ClinicalHistoryService {
   }
 
   async findOne(id: string, user: UserPayload) {
-    const { id: userId, role } = user;
+    const { id: userId, systemRole, organizationRole } = user;
     try {
       const qb = this.clinicalHistoryRepository
         .createQueryBuilder('clinicalHistory')
-        .where('clinicalHistory.id = :id AND clinicalHistory.isActive = :isActive', { id, isActive: true })
+        .where(
+          'clinicalHistory.id = :id AND clinicalHistory.isActive = :isActive',
+          { id, isActive: true },
+        )
         .leftJoinAndSelect('clinicalHistory.doctor', 'doctor')
         .leftJoinAndSelect('doctor.user', 'user_alias')
         .leftJoinAndSelect('clinicalHistory.patient', 'patient')
         .leftJoinAndSelect('clinicalHistory.notes', 'notes');
 
-      if (role !== 'ADMIN') {
+      // 1. Filtrado por organización (vía paciente)
+      if (systemRole !== SystemRole.SUPERADMIN) {
+        qb.andWhere('patient.organization_id = :orgId', {
+          orgId: user['organization']?.id,
+        });
+      }
+
+      // 2. Visibilidad para NO admins
+      const isOrgAdmin =
+        systemRole === SystemRole.SUPERADMIN ||
+        organizationRole === OrganizationRole.ADMIN ||
+        organizationRole === OrganizationRole.OWNER;
+
+      if (!isOrgAdmin) {
         qb.andWhere('user_alias.id = :userId', { userId });
       }
 
@@ -161,14 +194,14 @@ export class ClinicalHistoryService {
     user: UserPayload,
   ) {
     try {
-      // Verificar propiedad (findOne ya aplica los filtros por rol)
+      // Verificar propiedad (findOne ya aplica los filtros por rol e organización)
       await this.findOne(id, user);
 
       const result = await this.clinicalHistoryRepository.update(
         { id, isActive: true },
         updateClinicalHistoryDto,
       );
-      if (result.affected === 0) {
+      if (result.affected && result.affected === 0) {
         throw new ManagerError({
           type: 'NOT_FOUND',
           message: 'Clinical history not found',
@@ -191,7 +224,7 @@ export class ClinicalHistoryService {
         { id, isActive: true },
         { isActive: false },
       );
-      if (result.affected === 0) {
+      if (result.affected && result.affected === 0) {
         throw new ManagerError({
           type: 'NOT_FOUND',
           message: 'Clinical history not found',

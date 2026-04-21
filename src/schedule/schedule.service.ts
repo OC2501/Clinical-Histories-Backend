@@ -11,6 +11,7 @@ import { DoctorService } from 'src/doctor/doctor.service';
 import { DoctorEntity } from 'src/doctor/entities/doctor.entity';
 import { UsersService } from 'src/users/users.service';
 import { UserPayload } from 'src/common/types/users';
+import { OrganizationRole, SystemRole } from 'src/common/enums/roles';
 
 @Injectable()
 export class ScheduleService {
@@ -20,11 +21,12 @@ export class ScheduleService {
     private readonly doctorService: DoctorService,
     private readonly consultingRoomService: ConsultingRoomService,
     private readonly usersService: UsersService,
-  ) { }
+  ) {}
 
-  async create(createScheduleDto: CreateScheduleDto, authUserId: string) {
-    // SEGURIDAD: Ignoramos el doctorId del DTO
-    const { doctorId: _, consultingRoomId, ...rest } = createScheduleDto;
+  async create(createScheduleDto: CreateScheduleDto, authUser: UserPayload) {
+    const { doctorId, consultingRoomId, ...rest } = createScheduleDto;
+    const { id: authUserId, systemRole, organizationRole } = authUser;
+
     try {
       const user = await this.usersService.findOne(authUserId);
       if (!user) {
@@ -34,21 +36,32 @@ export class ScheduleService {
         });
       }
 
-      // Obtenemos el perfil de doctor del usuario autenticado
-      const doctor = user.doctorProfile;
+      let doctor: DoctorEntity | undefined;
 
-      if (!doctor) {
-        throw new ManagerError({
-          type: 'NOT_FOUND',
-          message: 'Doctor profile not found for this user!',
-        });
+      const isAdministrative =
+        systemRole === SystemRole.SUPERADMIN ||
+        organizationRole === OrganizationRole.ADMIN ||
+        organizationRole === OrganizationRole.OWNER ||
+        organizationRole === OrganizationRole.SECRETARY ||
+        organizationRole === OrganizationRole.MEDICAL_DIRECTOR;
+
+      if (isAdministrative && doctorId) {
+        // Si es admin/secre, buscamos al doctor por el ID proporcionado
+        doctor = await this.doctorService.findOne(doctorId, authUser);
+      } else {
+        // Comportamiento por defecto: usar el perfil del usuario logueado
+        doctor = user.doctorProfile;
+        if (!doctor) {
+          throw new ManagerError({
+            type: 'NOT_FOUND',
+            message: 'Doctor profile not found for this user!',
+          });
+        }
       }
 
-      // Validamos que el consultorio exista Y pertenezca al usuario (authUserId)
-      const userPayload: UserPayload = { id: authUserId, role: user.role };
       const consultingRoom = await this.consultingRoomService.findOne(
         consultingRoomId,
-        userPayload,
+        authUser,
       );
 
       const schedule = await this.ScheduleRepository.save({
@@ -74,19 +87,34 @@ export class ScheduleService {
   async findAll(paginationDto: PaginationDto, user: UserPayload) {
     const { page, limit } = paginationDto;
     const skip = (page - 1) * limit;
-    const { id: userId, role } = user;
+    const { id: userId, systemRole, organizationRole } = user;
 
     try {
       const qb = this.ScheduleRepository.createQueryBuilder('schedule')
         .where({ isActive: true })
         .leftJoinAndSelect('schedule.doctor', 'doctor')
-        .leftJoin('doctor.user', 'user') // Unimos con usuario para filtrar
+        .leftJoin('doctor.user', 'user_ref')
         .leftJoinAndSelect('schedule.consultingRoom', 'consultingRoom')
         .take(limit)
         .skip(skip);
 
-      if (role !== 'ADMIN') {
-        qb.andWhere('user.id = :userId', { userId });
+      // 1. Filtrado por organización
+      if (systemRole !== SystemRole.SUPERADMIN) {
+        qb.andWhere('doctor.organization_id = :orgId', {
+          orgId: user['organization']?.id,
+        });
+      }
+
+      // 2. Visibilidad para NO admins
+      const isOrgAdmin =
+        systemRole === SystemRole.SUPERADMIN ||
+        organizationRole === OrganizationRole.ADMIN ||
+        organizationRole === OrganizationRole.OWNER ||
+        organizationRole === OrganizationRole.SECRETARY ||
+        organizationRole === OrganizationRole.MEDICAL_DIRECTOR;
+
+      if (!isOrgAdmin) {
+        qb.andWhere('user_ref.id = :userId', { userId });
       }
 
       const [data, total] = await qb.getManyAndCount();
@@ -107,16 +135,31 @@ export class ScheduleService {
   }
 
   async findOne(id: string, user: UserPayload) {
-    const { id: userId, role } = user;
+    const { id: userId, systemRole, organizationRole } = user;
     try {
       const qb = this.ScheduleRepository.createQueryBuilder('schedule')
         .where({ id, isActive: true })
         .leftJoinAndSelect('schedule.doctor', 'doctor')
-        .leftJoin('doctor.user', 'user')
+        .leftJoin('doctor.user', 'user_ref')
         .leftJoinAndSelect('schedule.consultingRoom', 'consultingRoom');
 
-      if (role !== 'ADMIN') {
-        qb.andWhere('user.id = :userId', { userId });
+      // 1. Filtrado por organización
+      if (systemRole !== SystemRole.SUPERADMIN) {
+        qb.andWhere('doctor.organization_id = :orgId', {
+          orgId: user['organization']?.id,
+        });
+      }
+
+      // 2. Visibilidad para NO admins
+      const isOrgAdmin =
+        systemRole === SystemRole.SUPERADMIN ||
+        organizationRole === OrganizationRole.ADMIN ||
+        organizationRole === OrganizationRole.OWNER ||
+        organizationRole === OrganizationRole.SECRETARY ||
+        organizationRole === OrganizationRole.MEDICAL_DIRECTOR;
+
+      if (!isOrgAdmin) {
+        qb.andWhere('user_ref.id = :userId', { userId });
       }
 
       const schedule = await qb.getOne();
@@ -141,14 +184,13 @@ export class ScheduleService {
     user: UserPayload,
   ) {
     try {
-      // Verificar propiedad antes de actualizar
       await this.findOne(id, user);
 
       const result = await this.ScheduleRepository.update(
         { id, isActive: true },
         updateScheduleDto,
       );
-      if (result.affected === 0) {
+      if (result.affected && result.affected === 0) {
         throw new ManagerError({
           type: 'NOT_FOUND',
           message: 'Schedule not found',
@@ -164,14 +206,13 @@ export class ScheduleService {
 
   async remove(id: string, user: UserPayload) {
     try {
-      // Verificar propiedad antes de eliminar
       await this.findOne(id, user);
 
       const result = await this.ScheduleRepository.update(
         { id, isActive: true },
         { isActive: false },
       );
-      if (result.affected === 0) {
+      if (result.affected && result.affected === 0) {
         throw new ManagerError({
           type: 'NOT_FOUND',
           message: 'Schedule not found',

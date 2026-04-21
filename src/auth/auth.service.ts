@@ -1,29 +1,115 @@
 import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { CreateAuthDto } from './dto/create-auth.dto';
+import { RegisterDto } from './dto/register.dto';
 import { LoginAuthDto } from './dto/login-auth.dto';
 import { UsersService } from '../users/users.service';
 import { ManagerError } from './../common/errors/manager.error';
 import { OmitPassword } from '../common/types/users';
 import * as bcrypt from 'bcrypt';
+import { DataSource } from 'typeorm';
+import { UserEntity } from '../users/entities/user.entity';
+import { OrganizationEntity } from '../organization/entities/organization.entity';
+import {
+  OrganizationPlanType,
+  OrganizationRole,
+  SystemRole,
+} from '../common/enums/roles';
+import { DoctorEntity } from '../doctor/entities/doctor.entity';
+import { ConsultingRoomEntity } from '../consulting-room/entities/consulting-room.entity';
 
 @Injectable()
 export class AuthService {
   constructor(
     private readonly jwtService: JwtService,
     private readonly usersService: UsersService,
+    private readonly dataSource: DataSource,
   ) {}
 
-  async register(createAuthDto: CreateAuthDto) {
+  async register(registerDto: RegisterDto) {
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
     try {
-      const user = await this.usersService.create(createAuthDto as any);
-      return user;
+      // 1. Verificar que el usuario no exista
+      const existingUser = await queryRunner.manager.findOne(UserEntity, {
+        where: { email: registerDto.email },
+      });
+      if (existingUser) {
+        throw new ManagerError({
+          type: 'CONFLICT',
+          message: 'User with this email already exists',
+        });
+      }
+
+      // 2. Crear la Organización
+      const organization = new OrganizationEntity();
+      organization.planType = registerDto.planType;
+
+      if (registerDto.planType === OrganizationPlanType.INDEPENDENT) {
+        organization.name = `Consultorio de ${registerDto.name}`;
+        organization.type = 'Consultorio Independiente';
+        organization.size = '1 médico';
+      } else {
+        organization.name = registerDto.organizationName || '';
+        organization.type = registerDto.organizationType || '';
+        organization.size = registerDto.organizationSize || '';
+      }
+      const savedOrg = await queryRunner.manager.save(organization);
+
+      // 3. Crear el Usuario
+      const user = new UserEntity();
+      user.email = registerDto.email;
+      user.password = await bcrypt.hash(registerDto.password, 10);
+      user.name = registerDto.name;
+      user.systemRole = SystemRole.USER;
+      user.organization = savedOrg;
+
+      // Definir rol en la organización
+      if (registerDto.planType === OrganizationPlanType.INDEPENDENT) {
+        user.organizationRole = OrganizationRole.DOCTOR;
+      } else {
+        user.organizationRole =
+          registerDto.organizationRole || OrganizationRole.OWNER;
+      }
+
+      const savedUser = await queryRunner.manager.save(user);
+
+      // Si es un médico (Independiente siempre es médico, Clínica puede crear como Administrador o Médico)
+      if (
+        registerDto.planType === OrganizationPlanType.INDEPENDENT ||
+        user.organizationRole === OrganizationRole.DOCTOR ||
+        user.organizationRole === OrganizationRole.MEDICAL_DIRECTOR
+      ) {
+        const doctor = new DoctorEntity();
+        doctor.user = savedUser;
+        doctor.organization = savedOrg;
+        await queryRunner.manager.save(doctor);
+      }
+
+      // 4. Crear un Consultorio por defecto
+      const consultingRoom = new ConsultingRoomEntity();
+      consultingRoom.nombre =
+        registerDto.planType === OrganizationPlanType.INDEPENDENT
+          ? `Consultorio ${registerDto.name}`
+          : 'Consultorio Principal';
+      consultingRoom.organization = savedOrg;
+      consultingRoom.user = savedUser;
+      await queryRunner.manager.save(consultingRoom);
+
+      await queryRunner.commitTransaction();
+
+      const { password, ...userWithoutPassword } = savedUser;
+      return userWithoutPassword;
     } catch (error) {
+      await queryRunner.rollbackTransaction();
       if (error instanceof ManagerError) throw error;
       throw new ManagerError({
         type: 'INTERNAL_SERVER_ERROR',
-        message: 'Error registering user',
+        message: error.message || 'Error registering user',
       });
+    } finally {
+      await queryRunner.release();
     }
   }
 
@@ -32,7 +118,10 @@ export class AuthService {
   ): Promise<{ user: OmitPassword; token: string }> {
     const { email, password } = loginAuthDto;
     try {
-      const user = await this.usersService.findOneByEmail(email);
+      const user = await this.dataSource.getRepository(UserEntity).findOne({
+        where: { email, isActive: true },
+        relations: ['doctorProfile', 'organization'], // Incluir organización
+      });
 
       if (!user || !(await bcrypt.compare(password, user.password))) {
         throw new ManagerError({

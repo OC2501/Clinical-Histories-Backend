@@ -30,7 +30,9 @@ describe('DoctorService', () => {
         select: jest.fn().mockReturnThis(),
         addSelect: jest.fn().mockReturnThis(),
         groupBy: jest.fn().mockReturnThis(),
-        getRawMany: jest.fn().mockResolvedValue([{ status: 'SCHEDULED', count: '3' }]),
+        getRawMany: jest
+          .fn()
+          .mockResolvedValue([{ status: 'SCHEDULED', count: '3' }]),
       }),
     },
   };
@@ -55,7 +57,9 @@ describe('DoctorService', () => {
     }).compile();
 
     service = module.get<DoctorService>(DoctorService);
-    repository = module.get<Repository<DoctorEntity>>(getRepositoryToken(DoctorEntity));
+    repository = module.get<Repository<DoctorEntity>>(
+      getRepositoryToken(DoctorEntity),
+    );
   });
 
   it('should be defined', () => {
@@ -65,21 +69,23 @@ describe('DoctorService', () => {
   describe('getDashboard', () => {
     it('should return correct dashboard data for a doctor', async () => {
       const userPayload = { id: 'user-1', role: 'DOCTOR' };
-      
+
       const result = await service.getDashboard(userPayload as any);
-      
+
       expect(result.data.totalPatients).toBe(5);
       expect(result.data.appointmentsByStatus).toEqual({ SCHEDULED: 3 });
-      expect(mockDoctorRepository.findOne).toHaveBeenCalledWith(expect.objectContaining({
-        where: { user: { id: 'user-1' }, isActive: true }
-      }));
+      expect(mockDoctorRepository.findOne).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { user: { id: 'user-1' }, isActive: true },
+        }),
+      );
     });
 
     it('should return global stats for an admin', async () => {
       const userPayload = { id: 'admin-1', role: 'ADMIN' };
-      
+
       const result = await service.getDashboard(userPayload as any);
-      
+
       expect(result.data.totalPatients).toBe(5);
       expect(mockDoctorRepository.findOne).not.toHaveBeenCalled();
     });

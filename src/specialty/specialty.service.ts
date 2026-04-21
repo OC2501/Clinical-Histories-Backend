@@ -3,12 +3,12 @@ import { ManagerError } from 'src/common/errors/manager.error';
 import { PaginationDto } from 'src/common/dtos/pagination.dto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { DoctorService } from 'src/doctor/doctor.service';
-import { DoctorEntity } from 'src/doctor/entities/doctor.entity';
 import { SpecialtyTemplateEntity } from './entities/specialty.entity';
 import { CreateSpecialtyDto } from './dto/create-specialty.dto';
 import { UpdateSpecialtyDto } from './dto/update-specialty.dto';
 import { UsersService } from 'src/users/users.service';
+import { UserPayload } from 'src/common/types/users';
+import { OrganizationRole, SystemRole } from 'src/common/enums/roles';
 
 @Injectable()
 export class SpecialtyService {
@@ -16,10 +16,9 @@ export class SpecialtyService {
     @InjectRepository(SpecialtyTemplateEntity)
     private readonly specialtyTemplateRepository: Repository<SpecialtyTemplateEntity>,
     private readonly usersService: UsersService,
-  ) { }
+  ) {}
 
   async create(createSpecialtyDto: CreateSpecialtyDto, authUserId: string) {
-    // SEGURIDAD: Ignoramos el doctorId del DTO y usamos el del usuario autenticado
     const { doctorId: _, ...rest } = createSpecialtyDto;
     try {
       const user = await this.usersService.findOne(authUserId);
@@ -29,7 +28,6 @@ export class SpecialtyService {
           message: 'User not found!',
         });
       }
-      // Asumimos que el usuario tiene un perfil de doctor asociado (relación doctorProfile)
       const doctor = user.doctorProfile;
 
       if (!doctor) {
@@ -39,7 +37,6 @@ export class SpecialtyService {
         });
       }
 
-      // Usar .create() prepara el objeto según el tipo de la Entidad
       const newSpecialty = this.specialtyTemplateRepository.create({
         ...rest,
         doctor,
@@ -57,26 +54,40 @@ export class SpecialtyService {
 
       return specialty;
     } catch (error) {
+      if (error instanceof Error && 'getStatus' in error) throw error;
       ManagerError.createSignatureError(error.message);
     }
   }
 
-  async findAll(paginationDto: PaginationDto, user: any) {
+  async findAll(paginationDto: PaginationDto, user: UserPayload) {
     const { page, limit } = paginationDto;
     const skip = (page - 1) * limit;
-    const { id: userId, role } = user;
+    const { id: userId, systemRole, organizationRole } = user;
 
     try {
       const qb = this.specialtyTemplateRepository
         .createQueryBuilder('specialtyTemplate')
         .where({ isActive: true })
         .leftJoinAndSelect('specialtyTemplate.doctor', 'doctor')
-        .leftJoin('doctor.user', 'user') // Unimos con usuario para filtrar
+        .leftJoin('doctor.user', 'user_ref')
         .take(limit)
         .skip(skip);
 
-      if (role !== 'ADMIN') {
-        qb.andWhere('user.id = :userId', { userId });
+      // 1. Filtrado por organización
+      if (systemRole !== SystemRole.SUPERADMIN) {
+        qb.andWhere('doctor.organization_id = :orgId', {
+          orgId: user['organization']?.id,
+        });
+      }
+
+      // 2. Visibilidad para NO admins
+      const isOrgAdmin =
+        systemRole === SystemRole.SUPERADMIN ||
+        organizationRole === OrganizationRole.ADMIN ||
+        organizationRole === OrganizationRole.OWNER;
+
+      if (!isOrgAdmin) {
+        qb.andWhere('user_ref.id = :userId', { userId });
       }
 
       const [data, total] = await qb.getManyAndCount();
@@ -91,21 +102,35 @@ export class SpecialtyService {
         lastPage,
       };
     } catch (error) {
+      if (error instanceof Error && 'getStatus' in error) throw error;
       ManagerError.createSignatureError(error.message);
     }
   }
 
-  async findOne(id: string, user: any) {
-    const { id: userId, role } = user;
+  async findOne(id: string, user: UserPayload) {
+    const { id: userId, systemRole, organizationRole } = user;
     try {
       const qb = this.specialtyTemplateRepository
         .createQueryBuilder('specialtyTemplate')
         .where({ id, isActive: true })
         .leftJoinAndSelect('specialtyTemplate.doctor', 'doctor')
-        .leftJoin('doctor.user', 'user');
+        .leftJoin('doctor.user', 'user_ref');
 
-      if (role !== 'ADMIN') {
-        qb.andWhere('user.id = :userId', { userId });
+      // 1. Filtrado por organización
+      if (systemRole !== SystemRole.SUPERADMIN) {
+        qb.andWhere('doctor.organization_id = :orgId', {
+          orgId: user['organization']?.id,
+        });
+      }
+
+      // 2. Visibilidad para NO admins
+      const isOrgAdmin =
+        systemRole === SystemRole.SUPERADMIN ||
+        organizationRole === OrganizationRole.ADMIN ||
+        organizationRole === OrganizationRole.OWNER;
+
+      if (!isOrgAdmin) {
+        qb.andWhere('user_ref.id = :userId', { userId });
       }
 
       const specialty = await qb.getOne();
@@ -119,71 +144,82 @@ export class SpecialtyService {
 
       return specialty;
     } catch (error) {
+      if (error instanceof Error && 'getStatus' in error) throw error;
       ManagerError.createSignatureError(error.message);
     }
   }
 
-  async findBySpecialty(specialtyName: string, user: any) {
-    const { id: userId, role } = user;
+  async findBySpecialty(specialtyName: string, user: UserPayload) {
+    const { systemRole, organizationRole } = user;
     try {
       const qb = this.specialtyTemplateRepository
         .createQueryBuilder('specialtyTemplate')
         .where({ specialty: specialtyName, isActive: true })
         .leftJoinAndSelect('specialtyTemplate.doctor', 'doctor')
-        .leftJoin('doctor.user', 'user');
+        .leftJoin('doctor.user', 'user_ref');
 
-      if (role !== 'ADMIN') {
-        qb.andWhere('user.id = :userId', { userId });
-      }
-
-      const templates = await qb.getMany();
-
-      return templates;
-    } catch (error) {
-      throw ManagerError.createSignatureError(error.message);
-    }
-  }
-
-  async update(id: string, updateSpecialtyDto: UpdateSpecialtyDto, user: any) {
-    try {
-      // Primero verificamos que la especialidad exista y pertenezca al usuario
-      await this.findOne(id, user);
-
-      const specialty = await this.specialtyTemplateRepository.update(
-        { id, isActive: true },
-        updateSpecialtyDto,
-      );
-      if (specialty.affected === 0) {
-        throw new ManagerError({
-          type: 'NOT_FOUND',
-          message: 'Specialty not found',
+      // 1. Filtrado por organización
+      if (systemRole !== 'SUPERADMIN') {
+        qb.andWhere('doctor.organization_id = :orgId', {
+          orgId: user['organization']?.id,
         });
       }
 
-      return specialty;
+      // 2. No aplicamos restricción de userId aquí porque queremos que los doctores de la misma clínica compartan plantillas?
+      // Por ahora, solo restringimos a nivel de organización.
+
+      const templates = await qb.getMany();
+      return templates;
     } catch (error) {
+      if (error instanceof Error && 'getStatus' in error) throw error;
       ManagerError.createSignatureError(error.message);
     }
   }
 
-  async remove(id: string, user: any) {
+  async update(
+    id: string,
+    updateSpecialtyDto: UpdateSpecialtyDto,
+    user: UserPayload,
+  ) {
     try {
-      // Primero verificamos que la especialidad exista y pertenezca al usuario
       await this.findOne(id, user);
 
-      const specialty = await this.specialtyTemplateRepository.update(
+      const result = await this.specialtyTemplateRepository.update(
         { id, isActive: true },
-        { isActive: false },
+        updateSpecialtyDto,
       );
-      if (specialty.affected === 0) {
+      if (result.affected && result.affected === 0) {
         throw new ManagerError({
           type: 'NOT_FOUND',
           message: 'Specialty not found',
         });
       }
 
-      return specialty;
+      return await this.findOne(id, user);
     } catch (error) {
+      if (error instanceof Error && 'getStatus' in error) throw error;
+      ManagerError.createSignatureError(error.message);
+    }
+  }
+
+  async remove(id: string, user: UserPayload) {
+    try {
+      await this.findOne(id, user);
+
+      const result = await this.specialtyTemplateRepository.update(
+        { id, isActive: true },
+        { isActive: false },
+      );
+      if (result.affected && result.affected === 0) {
+        throw new ManagerError({
+          type: 'NOT_FOUND',
+          message: 'Specialty not found',
+        });
+      }
+
+      return { success: true };
+    } catch (error) {
+      if (error instanceof Error && 'getStatus' in error) throw error;
       ManagerError.createSignatureError(error.message);
     }
   }

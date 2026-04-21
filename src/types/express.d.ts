@@ -1,10 +1,10 @@
-import type { UserRole } from '../common/enums/roles';
+import type { SystemRole } from '../common/enums/roles';
 
 declare global {
   namespace Express {
     interface UserPayload {
       id: string;
-      role: UserRole;
+      systemRole: SystemRole;
       [key: string]: any;
     }
 

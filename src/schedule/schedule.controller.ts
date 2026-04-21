@@ -33,7 +33,7 @@ export class ScheduleController {
     @Body() createScheduleDto: CreateScheduleDto,
     @CurrentUser() user: Express.UserPayload,
   ) {
-    return this.scheduleService.create(createScheduleDto, user.id);
+    return this.scheduleService.create(createScheduleDto, user);
   }
 
   @Get()

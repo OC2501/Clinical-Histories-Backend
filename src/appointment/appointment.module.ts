@@ -8,11 +8,13 @@ import { ConsultingRoomModule } from 'src/consulting-room/consulting-room.module
 import { DoctorModule } from 'src/doctor/doctor.module';
 import { PatientModule } from 'src/patient/patient.module';
 import { forwardRef } from '@nestjs/common';
+import { AuditoriasModule } from 'src/auditorias/auditorias.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([AppointmentEntity]),
     UsersModule,
+    AuditoriasModule,
     forwardRef(() => ConsultingRoomModule),
     forwardRef(() => DoctorModule),
     forwardRef(() => PatientModule),

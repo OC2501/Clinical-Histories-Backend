@@ -10,6 +10,8 @@ import { DoctorEntity } from 'src/doctor/entities/doctor.entity';
 import { DoctorService } from 'src/doctor/doctor.service';
 import { UsersService } from 'src/users/users.service';
 import { UserPayload } from 'src/common/types/users';
+import { OrganizationRole, SystemRole } from 'src/common/enums/roles';
+import { AuditoriasService } from 'src/auditorias/auditorias.service';
 
 @Injectable()
 export class PatientService {
@@ -18,7 +20,8 @@ export class PatientService {
     private readonly patientRepository: Repository<PatientEntity>,
     private readonly doctorService: DoctorService,
     private readonly usersService: UsersService,
-  ) { }
+    private readonly auditoriasService: AuditoriasService,
+  ) {}
 
   async create(createPatientDto: CreatePatientDto, authUserId: string) {
     const { doctorId, ...rest } = createPatientDto;
@@ -51,16 +54,30 @@ export class PatientService {
       const entity = this.patientRepository.create({
         ...rest,
         createdBy: { id: authUserId },
+        organization: user.organization,
         ...(doctor ? { doctor } : {}),
       } as any);
 
-      const patient = await this.patientRepository.save(entity);
+      const patient = (await this.patientRepository.save(
+        entity,
+      )) as unknown as PatientEntity;
 
       if (!patient) {
         throw new ManagerError({
           type: 'CONFLICT',
           message: 'Patient not created!',
         });
+      }
+
+      if (patient) {
+        await this.auditoriasService.record(
+          user,
+          user.organization,
+          'CREATE',
+          'PACIENTE',
+          patient.id,
+          `Se registró al paciente ${patient.firstName} ${patient.lastName}`,
+        );
       }
 
       return patient;
@@ -73,7 +90,7 @@ export class PatientService {
   async findAll(paginationDto: PaginationDto, user: UserPayload) {
     const { page, limit } = paginationDto;
     const skip = (page - 1) * limit;
-    const { id: userId, role } = user;
+    const { id: userId, systemRole, organizationRole } = user;
 
     try {
       const qb = this.patientRepository.createQueryBuilder('patient');
@@ -87,12 +104,26 @@ export class PatientService {
         .leftJoinAndSelect('ch_doctor.user', 'ch_user')
         .leftJoinAndSelect('patient.appointments', 'appointments');
 
-      // Si NO es admin, aplicamos reglas de visibilidad
-      if (role !== 'ADMIN') {
-        // Obtenemos el perfil del doctor si el usuario lo tiene
-        const doctorProfile = await this.doctorService.DoctorRepository.findOne({
-          where: { user: { id: userId }, isActive: true },
+      // 1. Filtrado por organización (Obligatorio para todos excepto SUPERADMIN)
+      if (systemRole !== SystemRole.SUPERADMIN) {
+        qb.andWhere('patient.organization_id = :orgId', {
+          orgId: user['organization']?.id,
         });
+      }
+
+      // 2. Si NO es admin de la organización, aplicamos reglas de visibilidad adicionales
+      const isOrgAdmin =
+        systemRole === SystemRole.SUPERADMIN ||
+        organizationRole === OrganizationRole.ADMIN ||
+        organizationRole === OrganizationRole.OWNER;
+
+      if (!isOrgAdmin) {
+        // Obtenemos el perfil del doctor si el usuario lo tiene
+        const doctorProfile = await this.doctorService.DoctorRepository.findOne(
+          {
+            where: { user: { id: userId }, isActive: true },
+          },
+        );
 
         if (doctorProfile) {
           // El doctor ve lo que creó O lo que tiene asignado
@@ -124,7 +155,7 @@ export class PatientService {
   }
 
   async findOne(id: string, user: UserPayload) {
-    const { id: userId, role } = user;
+    const { id: userId, systemRole, organizationRole } = user;
     try {
       const qb = this.patientRepository
         .createQueryBuilder('patient')
@@ -135,12 +166,29 @@ export class PatientService {
         .leftJoinAndSelect('clinicalHistories.doctor', 'ch_doctor_info')
         .leftJoinAndSelect('ch_doctor_info.user', 'ch_user_info')
         .leftJoinAndSelect('patient.appointments', 'appointments')
-        .where('patient.id = :id AND patient.isActive = :isActive', { id, isActive: true });
-
-      if (role !== 'ADMIN') {
-        const doctorProfile = await this.doctorService.DoctorRepository.findOne({
-          where: { user: { id: userId }, isActive: true },
+        .where('patient.id = :id AND patient.isActive = :isActive', {
+          id,
+          isActive: true,
         });
+
+      // 1. Filtrado por organización (vía paciente)
+      if (systemRole !== SystemRole.SUPERADMIN) {
+        qb.andWhere('patient.organization_id = :orgId', {
+          orgId: user['organization']?.id,
+        });
+      }
+
+      const isOrgAdmin =
+        systemRole === SystemRole.SUPERADMIN ||
+        organizationRole === OrganizationRole.ADMIN ||
+        organizationRole === OrganizationRole.OWNER;
+
+      if (!isOrgAdmin) {
+        const doctorProfile = await this.doctorService.DoctorRepository.findOne(
+          {
+            where: { user: { id: userId }, isActive: true },
+          },
+        );
 
         if (doctorProfile) {
           qb.andWhere(
@@ -204,7 +252,20 @@ export class PatientService {
       }
 
       await this.patientRepository.save(patientToUpdate);
-      return await this.findOne(id, user);
+      const updatedPatient = await this.findOne(id, user);
+
+      const fullUser = await this.usersService.findOne(user.id);
+      if (fullUser && updatedPatient) {
+        await this.auditoriasService.record(
+          fullUser,
+          fullUser.organization,
+          'UPDATE',
+          'PACIENTE',
+          id,
+          `Se actualizó la información del paciente ${updatedPatient.firstName} ${updatedPatient.lastName}`,
+        );
+      }
+      return updatedPatient;
     } catch (error) {
       if (error instanceof Error && 'getStatus' in error) throw error;
       ManagerError.createSignatureError(error.message);
@@ -216,15 +277,35 @@ export class PatientService {
       // Verificar existencia y propiedad antes de eliminar
       const patient = await this.findOne(id, user);
 
-      const result = await this.patientRepository.update(
-        { id, isActive: true },
-        { isActive: false },
-      );
-      if (result.affected === 0) {
+      if (!patient) {
         throw new ManagerError({
           type: 'NOT_FOUND',
           message: 'Patient not found',
         });
+      }
+
+      const fullUser = await this.usersService.findOne(user.id);
+
+      const result = await this.patientRepository.update(
+        { id, isActive: true },
+        { isActive: false },
+      );
+      if (result.affected && result.affected === 0) {
+        throw new ManagerError({
+          type: 'NOT_FOUND',
+          message: 'Patient not found',
+        });
+      }
+
+      if (fullUser) {
+        await this.auditoriasService.record(
+          fullUser,
+          fullUser.organization,
+          'DELETE',
+          'PACIENTE',
+          id,
+          `Se eliminó (desactivó) al paciente ${patient.firstName} ${patient.lastName}`,
+        );
       }
 
       return { ...patient, isActive: false };

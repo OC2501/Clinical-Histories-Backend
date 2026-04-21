@@ -4,6 +4,6 @@ export type OmitPassword = Omit<UserEntity, 'password'>;
 
 export interface UserPayload {
   id: string;
-  role: string;
+  systemRole: string;
   [key: string]: any;
 }

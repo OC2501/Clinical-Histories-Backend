@@ -4,6 +4,7 @@ import { DoctorEntity } from '../../doctor/entities/doctor.entity';
 import { ConsultingRoomEntity } from '../../consulting-room/entities/consulting-room.entity';
 import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
 import { Status } from '../../common/enums/status';
+import { OrganizationEntity } from '../../organization/entities/organization.entity';
 
 @Entity('appointments')
 export class AppointmentEntity extends BaseEntity {
@@ -27,4 +28,10 @@ export class AppointmentEntity extends BaseEntity {
   @ManyToOne(() => ConsultingRoomEntity)
   @JoinColumn({ name: 'consultingRoomId' })
   consultingRoom: ConsultingRoomEntity;
+
+  @ManyToOne(() => OrganizationEntity, (org) => org.appointments, {
+    onDelete: 'CASCADE',
+  })
+  @JoinColumn({ name: 'organization_id' })
+  organization: OrganizationEntity;
 }

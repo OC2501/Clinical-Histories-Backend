@@ -6,7 +6,7 @@ import {
   PUBLIC_KEY,
   ROLES_KEY,
 } from './../../common/constants/keys-roles.constants';
-import { UserRole } from './../../common/enums/roles';
+import { SystemRole } from './../../common/enums/roles';
 import { ManagerError } from './../../common/errors/manager.error';
 
 @Injectable()
@@ -19,7 +19,7 @@ export class RoleGuard implements CanActivate {
       PUBLIC_KEY,
       context.getHandler(),
     );
-    const isRoles = this.reflector.get<Array<keyof typeof UserRole>>(
+    const isRoles = this.reflector.get<Array<keyof typeof SystemRole>>(
       ROLES_KEY,
       context.getHandler(),
     );
@@ -38,18 +38,25 @@ export class RoleGuard implements CanActivate {
 
     try {
       if (isRoles === undefined) {
-        if (!isAdmin || user.role === isAdmin) {
+        if (
+          !isAdmin ||
+          user.systemRole === isAdmin ||
+          user.organizationRole === isAdmin
+        ) {
           return true;
         }
         throw UNAUTHORIZED_ERROR;
       }
 
-      if (user.role === UserRole.ADMIN) {
+      if (user.systemRole === SystemRole.SUPERADMIN) {
         return true;
       }
 
-      const isAuth = isRoles.includes(user.role);
-      if (!isAuth) {
+      const isAuthSystem = isRoles.includes(user.systemRole);
+      const isAuthOrg =
+        user.organizationRole && isRoles.includes(user.organizationRole);
+
+      if (!isAuthSystem && !isAuthOrg) {
         throw UNAUTHORIZED_ERROR;
       }
 

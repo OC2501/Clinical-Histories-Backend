@@ -5,7 +5,7 @@ import {
   IsEnum,
   IsOptional,
 } from 'class-validator';
-import { UserRole } from '../../common/enums/roles';
+import { SystemRole, OrganizationRole } from '../../common/enums/roles';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class CreateUserDto {
@@ -34,7 +34,16 @@ export class CreateUserDto {
   @MinLength(2)
   name: string;
 
-  @ApiProperty({ enum: UserRole, description: 'The role of the user' })
-  @IsEnum(UserRole)
-  role: UserRole;
+  @ApiProperty({ enum: SystemRole, description: 'The role of the user' })
+  @IsEnum(SystemRole)
+  systemRole: SystemRole;
+
+  @ApiProperty({
+    enum: OrganizationRole,
+    description: 'The org role',
+    required: false,
+  })
+  @IsEnum(OrganizationRole)
+  @IsOptional()
+  organizationRole?: OrganizationRole;
 }

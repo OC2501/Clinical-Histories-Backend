@@ -36,7 +36,11 @@ export class AppointmentController {
 
   @Post()
   @ApiOperation({ summary: 'Create an appointment' })
-  @ApiResponse({ status: 201, description: 'Appointment created successfully', type: AppointmentEntity })
+  @ApiResponse({
+    status: 201,
+    description: 'Appointment created successfully',
+    type: AppointmentEntity,
+  })
   @ApiResponse({ status: 400, description: 'Bad request' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })
@@ -49,7 +53,11 @@ export class AppointmentController {
 
   @Get()
   @ApiOperation({ summary: 'Get all appointments' })
-  @ApiResponse({ status: 200, description: 'Get all appointments', type: [AppointmentEntity] })
+  @ApiResponse({
+    status: 200,
+    description: 'Get all appointments',
+    type: [AppointmentEntity],
+  })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })
   findAll(
@@ -61,8 +69,17 @@ export class AppointmentController {
 
   @Get(':id')
   @ApiOperation({ summary: 'Get appointment by id' })
-  @ApiParam({ name: 'id', description: 'Appointment ID', type: 'string', format: 'uuid' })
-  @ApiResponse({ status: 200, description: 'Appointment found', type: AppointmentEntity })
+  @ApiParam({
+    name: 'id',
+    description: 'Appointment ID',
+    type: 'string',
+    format: 'uuid',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Appointment found',
+    type: AppointmentEntity,
+  })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })
   @ApiResponse({ status: 404, description: 'Appointment not found' })
@@ -75,8 +92,17 @@ export class AppointmentController {
 
   @Patch(':id')
   @ApiOperation({ summary: 'Update appointment' })
-  @ApiParam({ name: 'id', description: 'Appointment ID', type: 'string', format: 'uuid' })
-  @ApiResponse({ status: 200, description: 'Appointment updated successfully', type: AppointmentEntity })
+  @ApiParam({
+    name: 'id',
+    description: 'Appointment ID',
+    type: 'string',
+    format: 'uuid',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Appointment updated successfully',
+    type: AppointmentEntity,
+  })
   @ApiResponse({ status: 400, description: 'Bad request' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })
@@ -91,7 +117,12 @@ export class AppointmentController {
 
   @Delete(':id')
   @ApiOperation({ summary: 'Delete appointment' })
-  @ApiParam({ name: 'id', description: 'Appointment ID', type: 'string', format: 'uuid' })
+  @ApiParam({
+    name: 'id',
+    description: 'Appointment ID',
+    type: 'string',
+    format: 'uuid',
+  })
   @ApiResponse({ status: 200, description: 'Appointment deleted successfully' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })

@@ -6,7 +6,8 @@ import { AppointmentEntity } from '../../appointment/entities/appointment.entity
 import { ScheduleEntity } from '../../schedule/entities/schedule.entity';
 import { SpecialtyTemplateEntity } from '../../specialty/entities/specialty.entity';
 import { ClinicalHistoryEntity } from '../../clinical-history/entities/clinical-history.entity';
-
+import { OrganizationEntity } from '../../organization/entities/organization.entity';
+import { ManyToOne } from 'typeorm';
 @Entity('doctors')
 export class DoctorEntity extends BaseEntity {
   @OneToOne(() => UserEntity, (user) => user.doctorProfile, {
@@ -38,4 +39,10 @@ export class DoctorEntity extends BaseEntity {
 
   @OneToMany(() => ClinicalHistoryEntity, (history) => history.doctor)
   clinicalHistories: ClinicalHistoryEntity[];
+
+  @ManyToOne(() => OrganizationEntity, (org) => org.doctors, {
+    onDelete: 'CASCADE',
+  })
+  @JoinColumn({ name: 'organization_id' })
+  organization: OrganizationEntity;
 }

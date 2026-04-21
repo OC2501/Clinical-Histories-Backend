@@ -60,4 +60,27 @@ export class CreateClinicalHistoryNoteDto {
   })
   @IsUUID()
   clinicalHistoryId: string;
+
+  @ApiPropertyOptional({
+    example: true,
+    description: 'Whether this note marks a medical discharge',
+  })
+  @IsOptional()
+  isDischarge?: boolean;
+
+  @ApiPropertyOptional({
+    example: '14:30',
+    description: 'Time for the next appointment',
+  })
+  @IsString()
+  @IsOptional()
+  horaCita?: string;
+
+  @ApiPropertyOptional({
+    example: 'uuid-of-consulting-room',
+    description: 'The ID of the consulting room for the next appointment',
+  })
+  @IsUUID()
+  @IsOptional()
+  consultingRoomId?: string;
 }

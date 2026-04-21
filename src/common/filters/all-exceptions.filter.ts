@@ -20,9 +20,9 @@ export class AllExceptionFilter implements ExceptionFilter {
         : HttpStatus.INTERNAL_SERVER_ERROR;
 
     let message =
-       exception instanceof HttpException
-         ? (exception.getResponse() as any).message || exception.message
-         : (exception as Error).message || 'Internal server error';
+      exception instanceof HttpException
+        ? (exception.getResponse() as any).message || exception.message
+        : (exception as Error).message || 'Internal server error';
 
     if (Array.isArray(message)) {
       message = message.join(', ');

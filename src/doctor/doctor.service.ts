@@ -11,6 +11,7 @@ import { PatientEntity } from 'src/patient/entities/patient.entity';
 import { AppointmentEntity } from 'src/appointment/entities/appointment.entity';
 import { Status } from 'src/common/enums/status';
 import { UserPayload } from 'src/common/types/users';
+import { OrganizationRole, SystemRole } from 'src/common/enums/roles';
 
 @Injectable()
 export class DoctorService {
@@ -18,16 +19,21 @@ export class DoctorService {
     @InjectRepository(DoctorEntity)
     public readonly DoctorRepository: Repository<DoctorEntity>,
     private readonly usersService: UsersService,
-  ) { }
+  ) {}
 
   async create(createDoctorDto: CreateDoctorDto, authUser: UserPayload) {
     const { userId, ...rest } = createDoctorDto;
-    const { id: authUserId, role } = authUser;
+    const { id: authUserId, systemRole, organizationRole } = authUser;
 
     try {
-      // Si no es ADMIN, forzamos que el perfil sea para el propio usuario
+      // Si no es ADMIN / SUPERADMIN / OWNER, forzamos que el perfil sea para el propio usuario
       let targetUserId = userId;
-      if (role !== 'ADMIN' || !userId) {
+      const isAdmin =
+        systemRole === SystemRole.SUPERADMIN ||
+        organizationRole === OrganizationRole.ADMIN ||
+        organizationRole === OrganizationRole.OWNER;
+
+      if (!isAdmin || !userId) {
         targetUserId = authUserId;
       }
 
@@ -54,6 +60,7 @@ export class DoctorService {
       const doctor = await this.DoctorRepository.save({
         ...rest,
         user: { id: targetUserId },
+        organization: { id: authUser['organization']?.id },
       });
 
       if (!doctor) {
@@ -73,7 +80,7 @@ export class DoctorService {
   async findAll(paginationDto: PaginationDto, user: UserPayload) {
     const { page, limit } = paginationDto;
     const skip = (page - 1) * limit;
-    const { id: userId, role } = user;
+    const { id: userId, systemRole, organizationRole } = user;
 
     try {
       const qb = this.DoctorRepository.createQueryBuilder('doctor')
@@ -82,7 +89,19 @@ export class DoctorService {
         .take(limit)
         .skip(skip);
 
-      if (role !== 'ADMIN') {
+      // 1. Filtrado por organización (Obligatorio para todos excepto SUPERADMIN)
+      if (systemRole !== SystemRole.SUPERADMIN) {
+        qb.andWhere('doctor.organization_id = :orgId', {
+          orgId: user['organization']?.id,
+        });
+      }
+
+      const isOrgAdmin =
+        systemRole === SystemRole.SUPERADMIN ||
+        organizationRole === OrganizationRole.ADMIN ||
+        organizationRole === OrganizationRole.OWNER;
+
+      if (!isOrgAdmin) {
         qb.andWhere('doctor.user.id = :userId', { userId });
       }
 
@@ -114,7 +133,19 @@ export class DoctorService {
         .leftJoinAndSelect('doctor.clinicalHistories', 'clinicalHistories')
         .leftJoinAndSelect('doctor.specialtyTemplates', 'specialtyTemplates');
 
-      if (user && user.role !== 'ADMIN') {
+      // 1. Filtrado por organización
+      if (user && user.systemRole !== SystemRole.SUPERADMIN) {
+        qb.andWhere('doctor.organization_id = :orgId', {
+          orgId: user['organization']?.id,
+        });
+      }
+
+      const isOrgAdmin =
+        user?.systemRole === SystemRole.SUPERADMIN ||
+        user?.organizationRole === OrganizationRole.ADMIN ||
+        user?.organizationRole === OrganizationRole.OWNER;
+
+      if (user && !isOrgAdmin) {
         qb.andWhere('doctor.user.id = :userId', { userId: user.id });
       }
 
@@ -136,17 +167,24 @@ export class DoctorService {
 
   async getDashboard(user: UserPayload) {
     try {
-      const { id: userId, role } = user;
+      const { id: userId, systemRole, organizationRole } = user;
+      const organizationId = user['organization']?.id;
 
       // 1. Get Doctor ID if not admin
       let doctorId: string | null = null;
-      if (role !== 'ADMIN') {
+      const isAdmin =
+        systemRole === SystemRole.SUPERADMIN ||
+        organizationRole === OrganizationRole.ADMIN ||
+        organizationRole === OrganizationRole.OWNER ||
+        organizationRole === OrganizationRole.MEDICAL_DIRECTOR;
+
+      if (!isAdmin) {
         const doctor = await this.DoctorRepository.findOne({
           where: { user: { id: userId }, isActive: true },
           select: ['id'],
         });
         if (!doctor) {
-          if (role === 'DOCTOR') {
+          if (systemRole === 'DOCTOR' || organizationRole === 'DOCTOR') {
             return {
               status: { statusCode: 200, statusMsg: 'OK', error: null },
               data: {
@@ -170,8 +208,13 @@ export class DoctorService {
         .createQueryBuilder(PatientEntity, 'patient')
         .leftJoin('patient.doctor', 'doctor')
         .where('patient.isActive = :isActive', { isActive: true });
+
       if (doctorId) {
         patientQb.andWhere('doctor.id = :doctorId', { doctorId });
+      } else if (organizationId && systemRole !== SystemRole.SUPERADMIN) {
+        patientQb.andWhere('patient.organization_id = :orgId', {
+          orgId: organizationId,
+        });
       }
       const totalPatients = await patientQb.getCount();
 
@@ -188,6 +231,10 @@ export class DoctorService {
 
       if (doctorId) {
         appointmentQb.andWhere('doctor.id = :doctorId', { doctorId });
+      } else if (organizationId && systemRole !== SystemRole.SUPERADMIN) {
+        appointmentQb.andWhere('appointment.organization_id = :orgId', {
+          orgId: organizationId,
+        });
       }
 
       // Today's appointments count
@@ -250,7 +297,7 @@ export class DoctorService {
         { id, isActive: true },
         updateDoctorDto,
       );
-      if (result.affected === 0) {
+      if (result.affected && result.affected === 0) {
         throw new ManagerError({
           type: 'NOT_FOUND',
           message: 'Doctor not found',
@@ -273,7 +320,7 @@ export class DoctorService {
         { id, isActive: true },
         { isActive: false },
       );
-      if (result.affected === 0) {
+      if (result.affected && result.affected === 0) {
         throw new ManagerError({
           type: 'NOT_FOUND',
           message: 'Doctor not found',

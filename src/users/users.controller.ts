@@ -36,17 +36,28 @@ export class UsersController {
 
   @Post()
   @ApiOperation({ summary: 'Create a user' })
-  @ApiResponse({ status: 201, description: 'User created successfully', type: UserEntity })
+  @ApiResponse({
+    status: 201,
+    description: 'User created successfully',
+    type: UserEntity,
+  })
   @ApiResponse({ status: 400, description: 'Bad request' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })
-  create(@Body() createUserDto: CreateUserDto) {
-    return this.usersService.create(createUserDto);
+  create(
+    @Body() createUserDto: CreateUserDto,
+    @CurrentUser() user: Express.UserPayload,
+  ) {
+    return this.usersService.create(createUserDto, user);
   }
 
   @Get()
   @ApiOperation({ summary: 'Get all users' })
-  @ApiResponse({ status: 200, description: 'Get all users', type: [UserEntity] })
+  @ApiResponse({
+    status: 200,
+    description: 'Get all users',
+    type: [UserEntity],
+  })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })
   findAll(
@@ -58,7 +69,12 @@ export class UsersController {
 
   @Get(':id')
   @ApiOperation({ summary: 'Get user by id' })
-  @ApiParam({ name: 'id', description: 'User ID', type: 'string', format: 'uuid' })
+  @ApiParam({
+    name: 'id',
+    description: 'User ID',
+    type: 'string',
+    format: 'uuid',
+  })
   @ApiResponse({ status: 200, description: 'User found', type: UserEntity })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })
@@ -72,8 +88,17 @@ export class UsersController {
 
   @Patch(':id')
   @ApiOperation({ summary: 'Update user' })
-  @ApiParam({ name: 'id', description: 'User ID', type: 'string', format: 'uuid' })
-  @ApiResponse({ status: 200, description: 'User updated successfully', type: UserEntity })
+  @ApiParam({
+    name: 'id',
+    description: 'User ID',
+    type: 'string',
+    format: 'uuid',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'User updated successfully',
+    type: UserEntity,
+  })
   @ApiResponse({ status: 400, description: 'Bad request' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })
@@ -88,7 +113,12 @@ export class UsersController {
 
   @Delete(':id')
   @ApiOperation({ summary: 'Delete user' })
-  @ApiParam({ name: 'id', description: 'User ID', type: 'string', format: 'uuid' })
+  @ApiParam({
+    name: 'id',
+    description: 'User ID',
+    type: 'string',
+    format: 'uuid',
+  })
   @ApiResponse({ status: 200, description: 'User deleted successfully' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })

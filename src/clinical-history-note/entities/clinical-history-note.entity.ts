@@ -18,6 +18,9 @@ export class ClinicalHistoryNoteEntity extends BaseEntity {
   @Column({ type: 'date', nullable: true })
   proximaCita: Date;
 
+  @Column({ default: false })
+  isDischarge: boolean;
+
   @ManyToOne(() => ClinicalHistoryEntity, (history) => history.notes)
   @JoinColumn({ name: 'clinicalHistoryId' })
   clinicalHistory: ClinicalHistoryEntity;

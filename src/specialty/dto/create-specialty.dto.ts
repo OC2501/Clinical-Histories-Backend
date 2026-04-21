@@ -40,13 +40,13 @@ export class CreateSpecialtyDto {
         id: string;
         label: string;
         tipo:
-        | 'text'
-        | 'textarea'
-        | 'number'
-        | 'select'
-        | 'radio'
-        | 'checkbox'
-        | 'date';
+          | 'text'
+          | 'textarea'
+          | 'number'
+          | 'select'
+          | 'radio'
+          | 'checkbox'
+          | 'date';
         opciones?: string[];
         required: boolean;
         placeholder?: string;

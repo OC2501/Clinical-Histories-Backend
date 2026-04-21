@@ -14,7 +14,7 @@ export class ConfigurationService {
     @InjectRepository(ConfigurationEntity)
     private readonly ConfigurationRepository: Repository<ConfigurationEntity>,
     private readonly usersService: UsersService,
-  ) { }
+  ) {}
 
   async create(
     createConfigurationDto: CreateConfigurationDto,
@@ -58,7 +58,12 @@ export class ConfigurationService {
   async findAll(paginationDto: PaginationDto, user: any) {
     const { page, limit } = paginationDto;
     const skip = (page - 1) * limit;
-    const { id: userId, role } = user;
+    const { id: userId, systemRole, organizationRole } = user;
+    const isAdmin =
+      systemRole === 'SUPERADMIN' ||
+      systemRole === 'ADMIN' ||
+      organizationRole === 'ADMIN' ||
+      organizationRole === 'OWNER';
 
     try {
       const qb = this.ConfigurationRepository.createQueryBuilder(
@@ -69,7 +74,7 @@ export class ConfigurationService {
         .take(limit)
         .skip(skip);
 
-      if (role !== 'ADMIN') {
+      if (!isAdmin) {
         qb.andWhere('configuration.user.id = :userId', { userId });
       }
 
@@ -97,7 +102,12 @@ export class ConfigurationService {
   }
 
   async findOne(id: string, user: any) {
-    const { id: userId, role } = user;
+    const { id: userId, systemRole, organizationRole } = user;
+    const isAdmin =
+      systemRole === 'SUPERADMIN' ||
+      systemRole === 'ADMIN' ||
+      organizationRole === 'ADMIN' ||
+      organizationRole === 'OWNER';
     try {
       const qb = this.ConfigurationRepository.createQueryBuilder(
         'configuration',
@@ -105,7 +115,7 @@ export class ConfigurationService {
         .where({ id, isActive: true, user: { id: userId } })
         .leftJoinAndSelect('configuration.user', 'user');
 
-      if (role !== 'ADMIN') {
+      if (!isAdmin) {
         qb.andWhere('configuration.user.id = :userId', { userId });
       }
 
@@ -134,10 +144,15 @@ export class ConfigurationService {
     updateConfigurationDto: UpdateConfigurationDto,
     user: any,
   ) {
-    const { id: userId, role } = user;
+    const { id: userId, systemRole, organizationRole } = user;
+    const isAdmin =
+      systemRole === 'SUPERADMIN' ||
+      systemRole === 'ADMIN' ||
+      organizationRole === 'ADMIN' ||
+      organizationRole === 'OWNER';
     try {
       const whereClause: any = { id, isActive: true };
-      if (role !== 'ADMIN') {
+      if (!isAdmin) {
         whereClause.user = { id: userId };
       }
 
@@ -145,7 +160,7 @@ export class ConfigurationService {
         whereClause,
         updateConfigurationDto,
       );
-      if (configuration.affected === 0) {
+      if (configuration.affected && configuration.affected === 0) {
         throw new ManagerError({
           type: 'NOT_FOUND',
           message: 'Configuration not found',
@@ -159,10 +174,15 @@ export class ConfigurationService {
   }
 
   async remove(id: string, user: any) {
-    const { id: userId, role } = user;
+    const { id: userId, systemRole, organizationRole } = user;
+    const isAdmin =
+      systemRole === 'SUPERADMIN' ||
+      systemRole === 'ADMIN' ||
+      organizationRole === 'ADMIN' ||
+      organizationRole === 'OWNER';
     try {
       const whereClause: any = { id, isActive: true };
-      if (role !== 'ADMIN') {
+      if (!isAdmin) {
         whereClause.user = { id: userId };
       }
 
@@ -170,7 +190,7 @@ export class ConfigurationService {
         whereClause,
         { isActive: false },
       );
-      if (configuration.affected === 0) {
+      if (configuration.affected && configuration.affected === 0) {
         throw new ManagerError({
           type: 'NOT_FOUND',
           message: 'Configuration not found',

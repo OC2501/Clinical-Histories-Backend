@@ -49,7 +49,9 @@ describe('UsersService', () => {
     }).compile();
 
     service = module.get<UsersService>(UsersService);
-    repository = module.get<Repository<UserEntity>>(getRepositoryToken(UserEntity));
+    repository = module.get<Repository<UserEntity>>(
+      getRepositoryToken(UserEntity),
+    );
   });
 
   it('should be defined', () => {
@@ -58,11 +60,18 @@ describe('UsersService', () => {
 
   describe('create', () => {
     it('should successfully create a user', async () => {
-      const createUserDto = { email: 'test@test.com', password: 'password123', name: 'Test', role: UserRole.ADMIN };
-      jest.spyOn(bcrypt, 'hash').mockImplementation(() => Promise.resolve('hashedPassword'));
-      
+      const createUserDto = {
+        email: 'test@test.com',
+        password: 'password123',
+        name: 'Test',
+        role: UserRole.ADMIN,
+      };
+      jest
+        .spyOn(bcrypt, 'hash')
+        .mockImplementation(() => Promise.resolve('hashedPassword'));
+
       const result = await service.create(createUserDto);
-      
+
       expect(result).toEqual({
         id: '1',
         email: 'test@test.com',
@@ -80,9 +89,9 @@ describe('UsersService', () => {
     it('should return a paginated list of users for ADMIN', async () => {
       const paginationDto = { page: 1, limit: 10 };
       const adminUser = { id: 'admin-id', role: 'ADMIN' };
-      
+
       const result = await service.findAll(paginationDto, adminUser as any);
-      
+
       expect(result.data).toEqual([mockUser]);
       expect(result.total).toBe(1);
     });
@@ -90,20 +99,29 @@ describe('UsersService', () => {
     it('should throw UNAUTHORIZED for non-admin user', async () => {
       const paginationDto = { page: 1, limit: 10 };
       const regularUser = { id: 'user-id', role: 'USER' };
-      
-      await expect(service.findAll(paginationDto, regularUser as any)).rejects.toThrow();
+
+      await expect(
+        service.findAll(paginationDto, regularUser as any),
+      ).rejects.toThrow();
     });
   });
 
   describe('findOne', () => {
     it('should return a user if found', async () => {
-      const result = await service.findOne('1', { id: '1', role: 'USER' } as any);
+      const result = await service.findOne('1', {
+        id: '1',
+        role: 'USER',
+      } as any);
       expect(result).toEqual(mockUser);
     });
 
     it('should throw NOT_FOUND if user not found', async () => {
-      mockUserRepository.createQueryBuilder().getOne.mockResolvedValueOnce(null);
-      await expect(service.findOne('999', { id: 'admin', role: 'ADMIN' } as any)).rejects.toThrow();
+      mockUserRepository
+        .createQueryBuilder()
+        .getOne.mockResolvedValueOnce(null);
+      await expect(
+        service.findOne('999', { id: 'admin', role: 'ADMIN' } as any),
+      ).rejects.toThrow();
     });
   });
 });

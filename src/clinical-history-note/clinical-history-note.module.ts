@@ -6,11 +6,19 @@ import { ClinicalHistoryNoteEntity } from './entities/clinical-history-note.enti
 import { ClinicalHistoryModule } from 'src/clinical-history/clinical-history.module';
 import { UsersModule } from 'src/users/users.module';
 
+import { AuditoriasModule } from 'src/auditorias/auditorias.module';
+import { AppointmentModule } from 'src/appointment/appointment.module';
+import { PatientModule } from 'src/patient/patient.module';
+import { PatientEntity } from 'src/patient/entities/patient.entity';
+
 @Module({
   imports: [
-    TypeOrmModule.forFeature([ClinicalHistoryNoteEntity]),
+    TypeOrmModule.forFeature([ClinicalHistoryNoteEntity, PatientEntity]),
+    AuditoriasModule,
     forwardRef(() => ClinicalHistoryModule),
     forwardRef(() => UsersModule),
+    forwardRef(() => AppointmentModule),
+    forwardRef(() => PatientModule),
   ],
   controllers: [ClinicalHistoryNoteController],
   providers: [ClinicalHistoryNoteService],

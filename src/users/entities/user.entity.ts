@@ -1,11 +1,19 @@
-import { Entity, Column, OneToMany, OneToOne } from 'typeorm';
+import {
+  Entity,
+  Column,
+  OneToMany,
+  OneToOne,
+  ManyToOne,
+  JoinColumn,
+} from 'typeorm';
 import { BaseEntity } from '../../common/config/base.entity';
-import { UserRole } from '../../common/enums/roles';
+import { SystemRole, OrganizationRole } from '../../common/enums/roles';
 import { DoctorEntity } from '../../doctor/entities/doctor.entity';
 import { PatientEntity } from '../../patient/entities/patient.entity';
 import { ConfigurationEntity } from '../../configuration/entities/configuration.entity';
 import { Exclude } from 'class-transformer';
 import { ConsultingRoomEntity } from '../../consulting-room/entities/consulting-room.entity';
+import { OrganizationEntity } from '../../organization/entities/organization.entity';
 
 @Entity('users')
 export class UserEntity extends BaseEntity {
@@ -19,14 +27,32 @@ export class UserEntity extends BaseEntity {
   @Column()
   name: string;
 
-  @Column()
-  role: UserRole; // Para control de acceso
+  @Column({
+    type: 'enum',
+    enum: SystemRole,
+    default: SystemRole.USER,
+  })
+  systemRole: SystemRole; // Control de acceso a nivel de plataforma (SaaS admin)
 
-  // Relaciones: Un usuario puede ser un doctor (si su rol es 'doctor')
+  @Column({
+    type: 'enum',
+    enum: OrganizationRole,
+    nullable: true,
+  })
+  organizationRole: OrganizationRole; // Control de acceso dentro de su centro/clínica
+
+  // Relación: A qué Organización (Centro o Consultorio) pertenece este usuario
+  @ManyToOne(() => OrganizationEntity, (org) => org.users, {
+    nullable: true, // Puede ser null mientras se registra o si es un superadmin sin clínica
+    onDelete: 'CASCADE', // Si se elimina la organización, se eliminan sus usuarios
+  })
+  @JoinColumn({ name: 'organization_id' })
+  organization: OrganizationEntity;
+
+  // Relaciones
   @OneToOne(() => DoctorEntity, (doctor) => doctor.user)
   doctorProfile: DoctorEntity;
 
-  // Un usuario (secretaria/doctor) puede haber creado muchos pacientes
   @OneToMany(() => PatientEntity, (patient) => patient.createdBy)
   patients: PatientEntity[];
 

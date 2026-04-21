@@ -7,6 +7,11 @@ import { ClinicalHistoryNoteEntity } from './entities/clinical-history-note.enti
 import { ClinicalHistoryService } from 'src/clinical-history/clinical-history.service';
 import { CreateClinicalHistoryNoteDto } from './dto/create-clinical-history-note.dto';
 import { UpdateClinicalHistoryNoteDto } from './dto/update-clinical-history-note.dto';
+import { UsersService } from 'src/users/users.service';
+import { AuditoriasService } from 'src/auditorias/auditorias.service';
+import { AppointmentService } from 'src/appointment/appointment.service';
+import { PatientEntity } from 'src/patient/entities/patient.entity';
+import { PatientStatus } from 'src/common/enums/patient-status';
 
 @Injectable()
 export class ClinicalHistoryNoteService {
@@ -14,7 +19,12 @@ export class ClinicalHistoryNoteService {
     @InjectRepository(ClinicalHistoryNoteEntity)
     private readonly clinicalHistoryNoteRepository: Repository<ClinicalHistoryNoteEntity>,
     private readonly clinicalHistoryService: ClinicalHistoryService,
-  ) { }
+    private readonly usersService: UsersService,
+    private readonly auditoriasService: AuditoriasService,
+    private readonly appointmentService: AppointmentService,
+    @InjectRepository(PatientEntity)
+    private readonly patientRepository: Repository<PatientEntity>,
+  ) {}
 
   async create(
     createClinicalHistoryNoteDto: CreateClinicalHistoryNoteDto,
@@ -47,6 +57,58 @@ export class ClinicalHistoryNoteService {
         });
       }
 
+      // 1. Manejo de Cita Automática
+      if (rest.proximaCita && rest.horaCita && rest.consultingRoomId) {
+        try {
+          // Combinar fecha y hora
+          const [hours, minutes] = rest.horaCita.split(':').map(Number);
+          const start = new Date(rest.proximaCita);
+          start.setHours(hours, minutes, 0, 0);
+
+          const end = new Date(start);
+          end.setMinutes(end.getMinutes() + 30); // Duración estándar 30 min
+
+          await this.appointmentService.create(
+            {
+              patientId: clinicalHistory.patient.id,
+              doctorId: clinicalHistory.doctor.id,
+              consultingRoomId: rest.consultingRoomId,
+              startTime: start,
+              endTime: end,
+              reason: 'Cita de seguimiento (Automática)',
+            },
+            user.id,
+          );
+        } catch (error) {
+          console.error('Error al crear cita automática:', error);
+          // No lanzamos error para no interrumpir el guardado de la nota
+        }
+      }
+
+      // 2. Manejo de Alta Médica
+      if (rest.isDischarge) {
+        await this.patientRepository.update(clinicalHistory.patient.id, {
+          status: PatientStatus.DISCHARGED,
+        });
+      }
+
+      // Registro de Auditoría
+      const fullUser = await this.usersService.findOne(user.id);
+      if (
+        fullUser &&
+        clinicalHistoryNote &&
+        !Array.isArray(clinicalHistoryNote)
+      ) {
+        await this.auditoriasService.record(
+          fullUser,
+          fullUser.organization,
+          'CREATE',
+          'NOTA_EVOLUCION',
+          clinicalHistoryNote.id,
+          `Se agregó una nueva nota de evolución a la historia clínica de ${clinicalHistory.patient.firstName} ${clinicalHistory.patient.lastName}`,
+        );
+      }
+
       return clinicalHistoryNote;
     } catch (error) {
       ManagerError.createSignatureError(error.message);
@@ -56,7 +118,11 @@ export class ClinicalHistoryNoteService {
   async findAll(paginationDto: PaginationDto, user: any) {
     const { page, limit } = paginationDto;
     const skip = (page - 1) * limit;
-    const { id: userId, role } = user;
+    const { id: userId, systemRole, organizationRole } = user;
+    const isAdmin =
+      systemRole === 'SUPERADMIN' ||
+      organizationRole === 'ADMIN' ||
+      organizationRole === 'OWNER';
 
     try {
       const qb = this.clinicalHistoryNoteRepository
@@ -71,13 +137,12 @@ export class ClinicalHistoryNoteService {
         .take(limit)
         .skip(skip);
 
-      if (role !== 'ADMIN') {
+      if (!isAdmin) {
         qb.andWhere('user_alias.id = :userId', { userId });
       }
 
       const [data, total] = await qb.getManyAndCount();
 
-      // Mapeamos el doctor desde la historia clínica hacia la nota para que el frontend lo encuentre
       const dataWithDoctor = data.map((note) => ({
         ...note,
         doctor: note.clinicalHistory?.doctor,
@@ -98,7 +163,11 @@ export class ClinicalHistoryNoteService {
   }
 
   async findOne(id: string, user: any) {
-    const { id: userId, role } = user;
+    const { id: userId, systemRole, organizationRole } = user;
+    const isAdmin =
+      systemRole === 'SUPERADMIN' ||
+      organizationRole === 'ADMIN' ||
+      organizationRole === 'OWNER';
     try {
       const qb = this.clinicalHistoryNoteRepository
         .createQueryBuilder('clinicalHistoryNote')
@@ -110,7 +179,7 @@ export class ClinicalHistoryNoteService {
         .leftJoinAndSelect('clinicalHistory.doctor', 'doctor')
         .leftJoinAndSelect('doctor.user', 'user_alias');
 
-      if (role !== 'ADMIN') {
+      if (!isAdmin) {
         qb.andWhere('user_alias.id = :userId', { userId });
       }
 
@@ -123,7 +192,6 @@ export class ClinicalHistoryNoteService {
         });
       }
 
-      // Mapeamos el doctor desde la historia clínica hacia la nota
       return {
         ...clinicalHistoryNote,
         doctor: clinicalHistoryNote.clinicalHistory?.doctor,
@@ -139,22 +207,33 @@ export class ClinicalHistoryNoteService {
     user: any,
   ) {
     try {
-      // Verificar propiedad
       await this.findOne(id, user);
 
-      const clinicalHistoryNote =
-        await this.clinicalHistoryNoteRepository.update(
-          { id, isActive: true },
-          updateClinicalHistoryNoteDto,
-        );
-      if (clinicalHistoryNote.affected === 0) {
+      const result = await this.clinicalHistoryNoteRepository.update(
+        { id, isActive: true },
+        updateClinicalHistoryNoteDto,
+      );
+      if (result.affected && result.affected === 0) {
         throw new ManagerError({
           type: 'NOT_FOUND',
           message: 'Clinical history note not found',
         });
       }
 
-      return clinicalHistoryNote;
+      // Registro de Auditoría
+      const fullUser = await this.usersService.findOne(user.id);
+      if (fullUser) {
+        await this.auditoriasService.record(
+          fullUser,
+          fullUser.organization,
+          'UPDATE',
+          'NOTA_EVOLUCION',
+          id,
+          `Se actualizó una nota de evolución en la historia clínica`,
+        );
+      }
+
+      return await this.findOne(id, user);
     } catch (error) {
       ManagerError.createSignatureError(error.message);
     }
@@ -162,22 +241,33 @@ export class ClinicalHistoryNoteService {
 
   async remove(id: string, user: any) {
     try {
-      // Verificar propiedad
-      await this.findOne(id, user);
+      const note = await this.findOne(id, user);
 
-      const clinicalHistoryNote =
-        await this.clinicalHistoryNoteRepository.update(
-          { id, isActive: true },
-          { isActive: false },
-        );
-      if (clinicalHistoryNote.affected === 0) {
+      const result = await this.clinicalHistoryNoteRepository.update(
+        { id, isActive: true },
+        { isActive: false },
+      );
+      if (result.affected && result.affected === 0) {
         throw new ManagerError({
           type: 'NOT_FOUND',
           message: 'Clinical history note not found',
         });
       }
 
-      return clinicalHistoryNote;
+      // Registro de Auditoría
+      const fullUser = await this.usersService.findOne(user.id);
+      if (fullUser) {
+        await this.auditoriasService.record(
+          fullUser,
+          fullUser.organization,
+          'DELETE',
+          'NOTA_EVOLUCION',
+          id,
+          `Se eliminó una nota de evolución`,
+        );
+      }
+
+      return { ...note, isActive: false };
     } catch (error) {
       ManagerError.createSignatureError(error.message);
     }

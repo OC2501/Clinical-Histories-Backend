@@ -13,6 +13,10 @@ import { ConfigModule } from '@nestjs/config';
 import { ClinicalHistoryModule } from './clinical-history/clinical-history.module';
 import { SpecialtyModule } from './specialty/specialty.module';
 import { ClinicalHistoryNoteModule } from './clinical-history-note/clinical-history-note.module';
+import { UploadsModule } from './uploads/uploads.module';
+import { OrganizationModule } from './organization/organization.module';
+import { AuditoriasModule } from './auditorias/auditorias.module';
+import { GeneralReportsModule } from './general-reports/general-reports.module';
 
 @Module({
   imports: [
@@ -32,6 +36,10 @@ import { ClinicalHistoryNoteModule } from './clinical-history-note/clinical-hist
     ClinicalHistoryModule,
     SpecialtyModule,
     ClinicalHistoryNoteModule,
+    UploadsModule,
+    OrganizationModule,
+    AuditoriasModule,
+    GeneralReportsModule,
   ],
   controllers: [],
   providers: [],

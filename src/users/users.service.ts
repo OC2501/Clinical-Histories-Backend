@@ -8,24 +8,43 @@ import { Repository } from 'typeorm';
 import { UserEntity } from './entities/user.entity';
 import * as bcrypt from 'bcrypt';
 import { UserPayload } from 'src/common/types/users';
+import { OrganizationRole, SystemRole } from 'src/common/enums/roles';
+
+import { AuditoriasService } from 'src/auditorias/auditorias.service';
 
 @Injectable()
 export class UsersService {
   constructor(
     @InjectRepository(UserEntity)
     private readonly UserRepository: Repository<UserEntity>,
-  ) { }
+    private readonly auditoriasService: AuditoriasService,
+  ) {}
 
-  async create(createUserDto: CreateUserDto) {
+  async create(createUserDto: CreateUserDto, authUser: UserPayload) {
     try {
       createUserDto.password = await bcrypt.hash(createUserDto.password, 10);
-      const user = await this.UserRepository.save(createUserDto);
+      const user = await this.UserRepository.save({
+        ...createUserDto,
+        organization: { id: authUser['organization']?.id },
+      });
 
       if (!user) {
         throw new ManagerError({
           type: 'CONFLICT',
           message: 'User not created!',
         });
+      }
+
+      const creator = await this.findOne(authUser.id);
+      if (creator && creator.organization && user && !Array.isArray(user)) {
+        await this.auditoriasService.record(
+          creator,
+          creator.organization,
+          'CREATE',
+          'USUARIO',
+          user.id,
+          `Se creó el usuario ${user.name} (${user.email}) con rol ${user.organizationRole}`,
+        );
       }
 
       const { password, ...userWithoutPassword } = user;
@@ -39,9 +58,13 @@ export class UsersService {
   async findAll(paginationDto: PaginationDto, user: UserPayload) {
     const { page, limit } = paginationDto;
     const skip = (page - 1) * limit;
-    const { role } = user;
+    const { systemRole, organizationRole } = user;
 
-    if (role !== 'ADMIN') {
+    if (
+      systemRole !== SystemRole.SUPERADMIN &&
+      organizationRole !== OrganizationRole.ADMIN &&
+      organizationRole !== OrganizationRole.OWNER
+    ) {
       throw new ManagerError({
         type: 'UNAUTHORIZED',
         message: 'Only admins can list users',
@@ -49,13 +72,18 @@ export class UsersService {
     }
 
     try {
-      const [data, total] = await this.UserRepository.createQueryBuilder('user')
+      const qb = this.UserRepository.createQueryBuilder('user')
         .where('user.isActive = :isActive', { isActive: true })
         .leftJoinAndSelect('user.doctorProfile', 'doctor')
-        .leftJoinAndSelect('user.patients', 'patients_alias')
-        .take(limit)
-        .skip(skip)
-        .getManyAndCount();
+        .leftJoinAndSelect('user.patients', 'patients_alias');
+
+      if (systemRole !== 'SUPERADMIN') {
+        qb.andWhere('user.organization_id = :orgId', {
+          orgId: user['organization']?.id,
+        });
+      }
+
+      const [data, total] = await qb.take(limit).skip(skip).getManyAndCount();
 
       const lastPage = Math.ceil(total / limit);
 
@@ -74,21 +102,34 @@ export class UsersService {
 
   async findOne(id: string, user?: UserPayload) {
     try {
-      if (user && user.role !== 'ADMIN' && user.id !== id) {
+      const isOrgAdmin =
+        user?.systemRole === SystemRole.SUPERADMIN ||
+        user?.organizationRole === OrganizationRole.ADMIN ||
+        user?.organizationRole === OrganizationRole.OWNER;
+
+      if (user && !isOrgAdmin && user.id !== id) {
         throw new ManagerError({
           type: 'UNAUTHORIZED',
           message: 'Unauthorized',
         });
       }
 
-      const userEntity = await this.UserRepository.createQueryBuilder('user')
+      const qb = this.UserRepository.createQueryBuilder('user')
         .where('user.id = :id AND user.isActive = :isActive', {
           id,
           isActive: true,
         })
         .leftJoinAndSelect('user.doctorProfile', 'doctor')
         .leftJoinAndSelect('user.patients', 'patients_alias')
-        .getOne();
+        .leftJoinAndSelect('user.organization', 'organization');
+
+      if (user && user.systemRole !== 'SUPERADMIN') {
+        qb.andWhere('user.organization_id = :orgId', {
+          orgId: user['organization']?.id,
+        });
+      }
+
+      const userEntity = await qb.getOne();
 
       if (!userEntity) {
         throw new ManagerError({
@@ -106,8 +147,7 @@ export class UsersService {
 
   async update(id: string, updateUserDto: UpdateUserDto, user: UserPayload) {
     try {
-      // Verificar permisos y existencia
-      await this.findOne(id, user);
+      const existingUser = await this.findOne(id, user);
 
       if (updateUserDto.password) {
         updateUserDto.password = await bcrypt.hash(updateUserDto.password, 10);
@@ -117,14 +157,40 @@ export class UsersService {
         { id, isActive: true },
         updateUserDto,
       );
-      if (updateResult.affected === 0) {
+
+      if (updateResult.affected && updateResult.affected === 0) {
         throw new ManagerError({
           type: 'NOT_FOUND',
           message: 'User not found',
         });
       }
 
-      return await this.findOne(id, user);
+      const updatedUser = await this.findOne(id, user);
+      if (!updatedUser) {
+        throw new ManagerError({
+          type: 'NOT_FOUND',
+          message: 'User not found after update',
+        });
+      }
+
+      const actor = await this.findOne(user.id);
+
+      if (actor && actor.organization) {
+        let desc = `Se actualizó el perfil del usuario ${updatedUser.name}`;
+        if (updateUserDto.password)
+          desc += ' (incluyendo cambio de contraseña)';
+
+        await this.auditoriasService.record(
+          actor,
+          actor.organization,
+          'UPDATE',
+          'USUARIO',
+          id,
+          desc,
+        );
+      }
+
+      return updatedUser;
     } catch (error) {
       if (error instanceof Error && 'getStatus' in error) throw error;
       ManagerError.createSignatureError(error.message);
@@ -133,18 +199,37 @@ export class UsersService {
 
   async remove(id: string, user: UserPayload) {
     try {
-      // Verificar permisos y existencia
       const userToDelete = await this.findOne(id, user);
+
+      if (!userToDelete) {
+        throw new ManagerError({
+          type: 'NOT_FOUND',
+          message: 'User not found',
+        });
+      }
 
       const updateResult = await this.UserRepository.update(
         { id, isActive: true },
         { isActive: false },
       );
-      if (updateResult.affected === 0) {
+
+      if (updateResult.affected && updateResult.affected === 0) {
         throw new ManagerError({
           type: 'NOT_FOUND',
           message: 'User not found',
         });
+      }
+
+      const actor = await this.findOne(user.id);
+      if (actor && actor.organization) {
+        await this.auditoriasService.record(
+          actor,
+          actor.organization,
+          'DELETE',
+          'USUARIO',
+          id,
+          `Se desactivó el acceso del usuario ${userToDelete.name}`,
+        );
       }
 
       return { ...userToDelete, isActive: false };

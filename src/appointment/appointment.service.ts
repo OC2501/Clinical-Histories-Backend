@@ -11,6 +11,8 @@ import { PatientService } from 'src/patient/patient.service';
 import { ConsultingRoomService } from 'src/consulting-room/consulting-room.service';
 import { UsersService } from 'src/users/users.service';
 import { UserPayload } from 'src/common/types/users';
+import { OrganizationRole, SystemRole } from 'src/common/enums/roles';
+import { AuditoriasService } from 'src/auditorias/auditorias.service';
 
 @Injectable()
 export class AppointmentService {
@@ -21,7 +23,8 @@ export class AppointmentService {
     private readonly patientService: PatientService,
     private readonly consultingRoomService: ConsultingRoomService,
     private readonly usersService: UsersService,
-  ) { }
+    private readonly auditoriasService: AuditoriasService,
+  ) {}
 
   async create(createAppointmentDto: CreateAppointmentDto, authUserId: string) {
     const { doctorId, patientId, consultingRoomId, ...rest } =
@@ -83,6 +86,7 @@ export class AppointmentService {
         doctor: { id: finalDoctorId },
         patient: { id: patientId },
         consultingRoom: { id: consultingRoomId },
+        organization: { id: user['organization']?.id },
       } as any);
 
       if (!appointment) {
@@ -90,6 +94,28 @@ export class AppointmentService {
           type: 'CONFLICT',
           message: 'Appointment not created!',
         });
+      }
+
+      if (appointment && !Array.isArray(appointment)) {
+        const formattedDate = new Date(appointment.startTime).toLocaleString(
+          'es-ES',
+          {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+          },
+        );
+
+        await this.auditoriasService.record(
+          user,
+          user.organization,
+          'CREATE',
+          'CITA',
+          appointment.id,
+          `Se agendó una cita para el paciente ${patient.firstName} ${patient.lastName} el día ${formattedDate}`,
+        );
       }
 
       return appointment;
@@ -102,7 +128,7 @@ export class AppointmentService {
   async findAll(paginationDto: PaginationDto, user: UserPayload) {
     const { page, limit } = paginationDto;
     const skip = (page - 1) * limit;
-    const { id: userId, role } = user;
+    const { id: userId, systemRole, organizationRole } = user;
 
     try {
       const qb = this.appointmentRepository
@@ -115,7 +141,20 @@ export class AppointmentService {
         .take(limit)
         .skip(skip);
 
-      if (role !== 'ADMIN') {
+      // 1. Filtrado por organización
+      if (systemRole !== SystemRole.SUPERADMIN) {
+        qb.andWhere('appointment.organization_id = :orgId', {
+          orgId: user['organization']?.id,
+        });
+      }
+
+      // 2. Visibilidad para NO admins
+      const isOrgAdmin =
+        systemRole === SystemRole.SUPERADMIN ||
+        organizationRole === OrganizationRole.ADMIN ||
+        organizationRole === OrganizationRole.OWNER;
+
+      if (!isOrgAdmin) {
         qb.andWhere('user_alias.id = :userId', { userId });
       }
 
@@ -137,17 +176,33 @@ export class AppointmentService {
   }
 
   async findOne(id: string, user: UserPayload) {
-    const { id: userId, role } = user;
+    const { id: userId, systemRole, organizationRole } = user;
     try {
       const qb = this.appointmentRepository
         .createQueryBuilder('appointment')
-        .where('appointment.id = :id AND appointment.isActive = :isActive', { id, isActive: true })
+        .where('appointment.id = :id AND appointment.isActive = :isActive', {
+          id,
+          isActive: true,
+        })
         .leftJoinAndSelect('appointment.doctor', 'doctor')
         .leftJoin('doctor.user', 'user_alias')
         .leftJoinAndSelect('appointment.patient', 'patient')
         .leftJoinAndSelect('appointment.consultingRoom', 'consultingRoom');
 
-      if (role !== 'ADMIN') {
+      // 1. Filtrado por organización
+      if (systemRole !== SystemRole.SUPERADMIN) {
+        qb.andWhere('appointment.organization_id = :orgId', {
+          orgId: user['organization']?.id,
+        });
+      }
+
+      // 2. Visibilidad para NO admins
+      const isOrgAdmin =
+        systemRole === SystemRole.SUPERADMIN ||
+        organizationRole === OrganizationRole.ADMIN ||
+        organizationRole === OrganizationRole.OWNER;
+
+      if (!isOrgAdmin) {
         qb.andWhere('user_alias.id = :userId', { userId });
       }
 
@@ -173,18 +228,25 @@ export class AppointmentService {
     user: UserPayload,
   ) {
     try {
-      // Verificar propiedad
-      await this.findOne(id, user);
+      const existing = await this.findOne(id, user);
 
       const result = await this.appointmentRepository.update(
         { id, isActive: true },
         updateAppointmentDto,
       );
-      if (result.affected === 0) {
-        throw new ManagerError({
-          type: 'NOT_FOUND',
-          message: 'Appointment not found',
-        });
+
+      if (result.affected && result.affected > 0) {
+        const fullUser = await this.usersService.findOne(user.id);
+        if (fullUser) {
+          await this.auditoriasService.record(
+            fullUser,
+            fullUser.organization,
+            'UPDATE',
+            'CITA',
+            id,
+            `Se actualizó la cita del paciente ${existing?.patient?.firstName} ${existing?.patient?.lastName}`,
+          );
+        }
       }
 
       return await this.findOne(id, user);
@@ -196,18 +258,25 @@ export class AppointmentService {
 
   async remove(id: string, user: UserPayload) {
     try {
-      // Verificar propiedad
       const appointment = await this.findOne(id, user);
 
       const result = await this.appointmentRepository.update(
         { id, isActive: true },
         { isActive: false },
       );
-      if (result.affected === 0) {
-        throw new ManagerError({
-          type: 'NOT_FOUND',
-          message: 'Appointment not found',
-        });
+
+      if (result.affected && result.affected > 0) {
+        const fullUser = await this.usersService.findOne(user.id);
+        if (fullUser) {
+          await this.auditoriasService.record(
+            fullUser,
+            fullUser.organization,
+            'DELETE',
+            'CITA',
+            id,
+            `Se canceló/eliminó la cita del paciente ${appointment?.patient?.firstName} ${appointment?.patient?.lastName}`,
+          );
+        }
       }
 
       return { ...appointment, isActive: false };
