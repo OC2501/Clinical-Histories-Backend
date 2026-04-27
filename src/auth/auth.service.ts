@@ -16,6 +16,9 @@ import {
 } from '../common/enums/roles';
 import { DoctorEntity } from '../doctor/entities/doctor.entity';
 import { ConsultingRoomEntity } from '../consulting-room/entities/consulting-room.entity';
+import { MailService } from './mail.service';
+import * as crypto from 'crypto';
+import { MoreThan } from 'typeorm';
 
 @Injectable()
 export class AuthService {
@@ -23,6 +26,7 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly usersService: UsersService,
     private readonly dataSource: DataSource,
+    private readonly mailService: MailService,
   ) {}
 
   async register(registerDto: RegisterDto) {
@@ -147,5 +151,67 @@ export class AuthService {
         message: 'Login failed',
       });
     }
+  }
+
+  async forgotPassword(email: string) {
+    const user = await this.dataSource.getRepository(UserEntity).findOne({
+      where: { email, isActive: true },
+    });
+
+    if (!user) {
+      // Por seguridad, no revelamos si el usuario existe
+      return { message: 'Si el correo está registrado, recibirá un enlace en breve' };
+    }
+
+    const token = crypto.randomBytes(32).toString('hex');
+    const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
+
+    user.resetPasswordToken = hashedToken;
+    user.resetPasswordExpires = new Date(Date.now() + 3600000); // 1 hora
+
+    await this.dataSource.getRepository(UserEntity).save(user);
+
+    try {
+      await this.mailService.sendPasswordResetEmail(user.email, token, user.name);
+    } catch (error) {
+      user.resetPasswordToken = undefined;
+      user.resetPasswordExpires = undefined;
+      await this.dataSource.getRepository(UserEntity).save(user);
+      throw new ManagerError({
+        type: 'INTERNAL_SERVER_ERROR',
+        message: 'Error enviando el correo',
+      });
+    }
+
+    return { message: 'Si el correo está registrado, recibirá un enlace en breve' };
+  }
+
+  async resetPassword(resetPasswordDto: any) {
+    const { token, password } = resetPasswordDto;
+    const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
+
+    const user = await this.dataSource.getRepository(UserEntity).findOne({
+      where: {
+        resetPasswordToken: hashedToken,
+        resetPasswordExpires: MoreThan(new Date()),
+      },
+    });
+
+    if (!user) {
+      throw new ManagerError({
+        type: 'BAD_REQUEST',
+        message: 'Token inválido o expirado',
+      });
+    }
+
+    const newPasswordHash = await bcrypt.hash(password, 10);
+    
+    await this.dataSource.getRepository(UserEntity).update(user.id, {
+      password: newPasswordHash,
+      resetPasswordToken: undefined,
+      resetPasswordExpires: undefined,
+    });
+
+    return { message: 'Contraseña actualizada con éxito' };
   }
 }

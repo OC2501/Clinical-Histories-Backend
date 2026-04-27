@@ -57,27 +57,37 @@ export class GeneralReportsService {
 
     // 2. Filtrado por Médico (si el usuario es Médico)
     if (
-      user?.organizationRole === OrganizationRole.DOCTOR &&
-      user?.doctorProfile?.id
+      user?.organizationRole === OrganizationRole.DOCTOR
     ) {
+      const doctorId = user?.doctorProfile?.id;
+      const userId = user?.id;
       if (alias === 'n' || alias === 'note') {
-        // En las notas se puede filtrar por el doctor de la historia clínica
-        qb.andWhere('note_ch.doctor = :doctorId', {
-          doctorId: user.doctorProfile.id,
-        });
+        // Notas: Filtramos por el ID de usuario del doctor de la historia clínica
+        // Para esto necesitamos unir doctor -> user
+        qb.leftJoin('note_ch.doctor', 'note_doctor')
+          .leftJoin('note_doctor.user', 'note_doctor_user')
+          .andWhere('note_doctor_user.id = :userId', { userId });
       } else if (alias === 'history') {
-        qb.andWhere(`${alias}.doctor = :doctorId`, {
-          doctorId: user.doctorProfile.id,
-        });
+        // Historias: Filtramos por el ID de usuario del doctor
+        qb.leftJoin(`${alias}.doctor`, 'h_doctor')
+          .leftJoin('h_doctor.user', 'h_user')
+          .andWhere(
+            '(h_user.id = :userId OR history.patientId IN (SELECT p2.id FROM patients p2 WHERE p2.created_by_id = :userId))',
+            { userId },
+          );
       } else if (alias === 'p' || alias === 'patient') {
-        // En pacientes se filtra por el doctor asignado
-        qb.andWhere(`${alias}.doctor = :doctorId`, {
-          doctorId: user.doctorProfile.id,
-        });
+        // Pacientes asignados a mí (vía mi usuario) O creados por mí
+        qb.leftJoin(`${alias}.doctor`, 'p_doctor')
+          .leftJoin('p_doctor.user', 'p_user')
+          .andWhere(
+            ` (p_user.id = :userId OR ${alias}.created_by_id = :userId) `,
+            { userId },
+          );
       } else if (alias === 'a' || alias === 'appointment') {
-        qb.andWhere(`${alias}.doctor = :doctorId`, {
-          doctorId: user.doctorProfile.id,
-        });
+        // Citas asignadas a mí (vía mi usuario)
+        qb.leftJoin(`${alias}.doctor`, 'a_doctor')
+          .leftJoin('a_doctor.user', 'a_user')
+          .andWhere('a_user.id = :userId', { userId });
       }
     }
 

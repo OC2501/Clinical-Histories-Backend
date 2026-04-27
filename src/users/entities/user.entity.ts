@@ -64,4 +64,10 @@ export class UserEntity extends BaseEntity {
     (consultingRoom) => consultingRoom.user,
   )
   consultingRooms: ConsultingRoomEntity[];
+
+  @Column({ nullable: true, select: false })
+  resetPasswordToken?: string;
+
+  @Column({ nullable: true, type: 'timestamp', select: false })
+  resetPasswordExpires?: Date;
 }

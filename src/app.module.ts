@@ -17,6 +17,8 @@ import { UploadsModule } from './uploads/uploads.module';
 import { OrganizationModule } from './organization/organization.module';
 import { AuditoriasModule } from './auditorias/auditorias.module';
 import { GeneralReportsModule } from './general-reports/general-reports.module';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { AlertsModule } from './alerts/alerts.module';
 
 @Module({
   imports: [
@@ -40,6 +42,11 @@ import { GeneralReportsModule } from './general-reports/general-reports.module';
     OrganizationModule,
     AuditoriasModule,
     GeneralReportsModule,
+    ThrottlerModule.forRoot([{
+      ttl: 60000, // 1 minuto
+      limit: 10,  // 10 solicitudes por minuto globalmente
+    }]),
+    AlertsModule,
   ],
   controllers: [],
   providers: [],
