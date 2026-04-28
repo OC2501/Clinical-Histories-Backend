@@ -7,6 +7,7 @@ import {
   Param,
   UseGuards,
   Request,
+  ForbiddenException,
 } from '@nestjs/common';
 import { AlertsService } from './alerts.service';
 import { CreateAlertDto } from './dto/create-alert.dto';
@@ -20,41 +21,48 @@ import { ApiTags } from '@nestjs/swagger';
 @UseGuards(AuthGuard)
 @Controller('alerts')
 export class AlertsController {
-  constructor(private readonly alertsService: AlertsService) { }
+  constructor(private readonly alertsService: AlertsService) {}
+
+  // Helper: extrae el organizationId del usuario autenticado
+  private getOrgId(req: any): string {
+    const orgId = req.user?.organization?.id ?? req.user?.organizationId;
+    if (!orgId) throw new ForbiddenException('No tienes una organización asociada');
+    return orgId;
+  }
 
   // ─── Admin endpoints ───────────────────────────────────────────────────────
 
   @UseGuards(RoleGuard)
   @RolesAccess(SystemRole.SUPERADMIN, OrganizationRole.ADMIN, OrganizationRole.OWNER)
   @Post()
-  create(@Body() dto: CreateAlertDto) {
-    return this.alertsService.create(dto);
+  create(@Body() dto: CreateAlertDto, @Request() req: any) {
+    return this.alertsService.create(dto, this.getOrgId(req));
   }
 
   @UseGuards(RoleGuard)
   @RolesAccess(SystemRole.SUPERADMIN, OrganizationRole.ADMIN, OrganizationRole.OWNER)
   @Get()
-  findAll() {
-    return this.alertsService.findAll();
+  findAll(@Request() req: any) {
+    return this.alertsService.findAll(this.getOrgId(req));
   }
 
   @UseGuards(RoleGuard)
   @RolesAccess(SystemRole.SUPERADMIN, OrganizationRole.ADMIN, OrganizationRole.OWNER)
   @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.alertsService.remove(id);
+  remove(@Param('id') id: string, @Request() req: any) {
+    return this.alertsService.remove(id, this.getOrgId(req));
   }
 
   // ─── User endpoints ────────────────────────────────────────────────────────
 
   @Get('my')
   getMyAlerts(@Request() req: any) {
-    return this.alertsService.findActiveForUser(req.user.id);
+    return this.alertsService.findActiveForUser(req.user.id, this.getOrgId(req));
   }
 
   @Get('my/count')
   getUnreadCount(@Request() req: any) {
-    return this.alertsService.countUnreadForUser(req.user.id);
+    return this.alertsService.countUnreadForUser(req.user.id, this.getOrgId(req));
   }
 
   @Post(':id/read')
@@ -64,6 +72,6 @@ export class AlertsController {
 
   @Post('read-all')
   markAllAsRead(@Request() req: any) {
-    return this.alertsService.markAllAsRead(req.user.id);
+    return this.alertsService.markAllAsRead(req.user.id, this.getOrgId(req));
   }
 }
