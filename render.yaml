@@ -1,0 +1,61 @@
+services:
+  # Servicio Web para el Backend (NestJS)
+  - type: web
+    name: historias-clinicas-backend
+    runtime: docker
+    plan: free
+    # Usará el Dockerfile de la raíz del proyecto backend
+    dockerfilePath: Dockerfile
+    dockerContext: .
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 3000
+      # Conexión automática con la base de datos de Render
+      - key: DB_HOST
+        fromDatabase:
+          name: historias-clinicas-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: historias-clinicas-db
+          property: port
+      - key: POSTGRES_USER
+        fromDatabase:
+          name: historias-clinicas-db
+          property: user
+      - key: POSTGRES_PASSWORD
+        fromDatabase:
+          name: historias-clinicas-db
+          property: password
+      - key: POSTGRES_DB
+        fromDatabase:
+          name: historias-clinicas-db
+          property: database
+      - key: DB_SSL
+        value: "true"
+      # Seguridad (JWT)
+      - key: JWT_SECRET
+        generateValue: true # Render generará una clave aleatoria fuerte automáticamente
+      # Configuración de Correo (SMTP)
+      - key: MAIL_HOST
+        value: smtp.gmail.com
+      - key: MAIL_PORT
+        value: "587"
+      - key: MAIL_USER
+        value: soportehistoriasclinicas@gmail.com
+      - key: MAIL_PASS
+        sync: false # Debes rellenar este valor de forma manual en el panel de Render
+      - key: MAIL_FROM
+        value: soportehistoriasclinicas@gmail.com
+      # URL del Frontend (Vercel) para configurar CORS y Email Enlaces
+      - key: FRONTEND_URL
+        value: https://historias-clinicas-frontend.vercel.app # Reemplazar por tu URL final de Vercel
+
+databases:
+  # Base de Datos PostgreSQL
+  - name: historias-clinicas-db
+    plan: free
+    databaseName: clinical_history
+    user: db_admin
