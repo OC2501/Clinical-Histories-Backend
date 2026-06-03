@@ -11,7 +11,7 @@ export class ManagerError extends Error {
     super(`${type} :: ${message}`);
   }
 
-  static createSignatureError(message: string) {
+  static createSignatureError(message: string): never {
     let name: string = 'INTERNAL_SERVER_ERROR';
     let description: string = message;
 

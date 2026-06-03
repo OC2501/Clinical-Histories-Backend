@@ -118,12 +118,8 @@ export class PatientService {
         organizationRole === OrganizationRole.OWNER;
 
       if (!isOrgAdmin) {
-        // Obtenemos el perfil del doctor si el usuario lo tiene
-        const doctorProfile = await this.doctorService.DoctorRepository.findOne(
-          {
-            where: { user: { id: userId }, isActive: true },
-          },
-        );
+        // Obtenemos el perfil del doctor si el usuario lo tiene (sin acceder directo al repositorio externo)
+        const doctorProfile = await this.doctorService.findByUserId(userId);
 
         if (doctorProfile) {
           // El doctor ve lo que creó O lo que tiene asignado
@@ -184,11 +180,7 @@ export class PatientService {
         organizationRole === OrganizationRole.OWNER;
 
       if (!isOrgAdmin) {
-        const doctorProfile = await this.doctorService.DoctorRepository.findOne(
-          {
-            where: { user: { id: userId }, isActive: true },
-          },
-        );
+        const doctorProfile = await this.doctorService.findByUserId(userId);
 
         if (doctorProfile) {
           qb.andWhere(

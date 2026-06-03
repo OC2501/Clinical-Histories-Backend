@@ -3,7 +3,7 @@ import {
   BadRequestException,
   NotFoundException,
 } from '@nestjs/common';
-import { join, extname } from 'path';
+import { join, extname, basename, resolve } from 'path';
 import { existsSync, unlinkSync } from 'fs';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -24,12 +24,23 @@ export class UploadsService {
   ];
 
   /**
+   * Allowed MIME types (verified by Multer from the file itself)
+   */
+  private readonly allowedMimeTypes = [
+    'image/jpeg',
+    'image/png',
+    'image/gif',
+    'image/webp',
+    'application/pdf',
+  ];
+
+  /**
    * Max file size in bytes (10MB)
    */
   private readonly maxFileSize = 10 * 1024 * 1024;
 
   /**
-   * Validates the uploaded file
+   * Validates the uploaded file by extension AND MIME type
    */
   validateFile(file: Express.Multer.File): void {
     if (!file) {
@@ -43,11 +54,31 @@ export class UploadsService {
       );
     }
 
+    // Verificar también el MIME type real del archivo (no solo la extensión)
+    if (!this.allowedMimeTypes.includes(file.mimetype)) {
+      throw new BadRequestException(
+        `Tipo de archivo no permitido. MIME type recibido: ${file.mimetype}`,
+      );
+    }
+
     if (file.size > this.maxFileSize) {
       throw new BadRequestException(
         `El archivo excede el tamaño máximo permitido de ${this.maxFileSize / (1024 * 1024)}MB`,
       );
     }
+  }
+
+  /**
+   * Sanitizes a filename to prevent path traversal attacks.
+   * Uses basename() to strip any directory components.
+   */
+  private sanitizeFilename(filename: string): string {
+    // basename() elimina cualquier prefijo de ruta como '../../' o '../'
+    const safe = basename(filename);
+    if (!safe || safe === '.' || safe === '..') {
+      throw new BadRequestException('Nombre de archivo inválido');
+    }
+    return safe;
   }
 
   /**
@@ -66,10 +97,19 @@ export class UploadsService {
   }
 
   /**
-   * Deletes a file by filename
+   * Deletes a file by filename (sanitized to prevent path traversal)
    */
   deleteFile(filename: string): void {
-    const filePath = join(this.uploadPath, filename);
+    const safeName = this.sanitizeFilename(filename);
+    const filePath = join(this.uploadPath, safeName);
+
+    // Verificar que el path resuelto siga dentro del directorio de uploads
+    const resolvedPath = resolve(filePath);
+    const resolvedUploadPath = resolve(this.uploadPath);
+    if (!resolvedPath.startsWith(resolvedUploadPath)) {
+      throw new BadRequestException('Nombre de archivo inválido');
+    }
+
     if (existsSync(filePath)) {
       unlinkSync(filePath);
     } else {
@@ -78,10 +118,19 @@ export class UploadsService {
   }
 
   /**
-   * Gets the full path on disk for a file
+   * Gets the full path on disk for a file (sanitized to prevent path traversal)
    */
   getFilePath(filename: string): string {
-    const filePath = join(this.uploadPath, filename);
+    const safeName = this.sanitizeFilename(filename);
+    const filePath = join(this.uploadPath, safeName);
+
+    // Verificar que el path resuelto siga dentro del directorio de uploads
+    const resolvedPath = resolve(filePath);
+    const resolvedUploadPath = resolve(this.uploadPath);
+    if (!resolvedPath.startsWith(resolvedUploadPath)) {
+      throw new BadRequestException('Nombre de archivo inválido');
+    }
+
     if (!existsSync(filePath)) {
       throw new NotFoundException('Archivo no encontrado');
     }

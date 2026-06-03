@@ -77,7 +77,7 @@ export class UsersService {
         .leftJoinAndSelect('user.doctorProfile', 'doctor')
         .leftJoinAndSelect('user.patients', 'patients_alias');
 
-      if (systemRole !== 'SUPERADMIN') {
+      if (systemRole !== SystemRole.SUPERADMIN) {
         qb.andWhere('user.organization_id = :orgId', {
           orgId: user['organization']?.id,
         });

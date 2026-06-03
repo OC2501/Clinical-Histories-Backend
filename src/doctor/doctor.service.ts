@@ -165,6 +165,16 @@ export class DoctorService {
     }
   }
 
+  /**
+   * Encuentra el perfil de doctor asociado a un userId.
+   * Usar este método en lugar de acceder a DoctorRepository directamente desde otros servicios.
+   */
+  async findByUserId(userId: string): Promise<DoctorEntity | null> {
+    return this.DoctorRepository.findOne({
+      where: { user: { id: userId }, isActive: true },
+    });
+  }
+
   async getDashboard(user: UserPayload) {
     try {
       const { id: userId, systemRole, organizationRole } = user;

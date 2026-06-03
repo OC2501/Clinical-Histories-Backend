@@ -9,7 +9,7 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
   const logger = new Logger('Main');
-  const configService = new ConfigService();
+  const configService = app.get(ConfigService);
 
   app.setGlobalPrefix('api');
   app.useGlobalFilters(new AllExceptionFilter());
@@ -24,7 +24,16 @@ async function bootstrap() {
     }),
   );
 
-  app.enableCors();
+  // CORS restringido al dominio del frontend definido en .env
+  const frontendUrl = configService.get<string>('FRONTEND_URL') || 'http://localhost:5173';
+  const allowedOrigins = frontendUrl.split(',').map((url) => url.trim());
+
+  app.enableCors({
+    origin: allowedOrigins,
+    methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+    credentials: true,
+  });
 
   if (process.env.NODE_ENV?.trim() === 'development') {
     const config = new DocumentBuilder()
@@ -38,7 +47,8 @@ async function bootstrap() {
     SwaggerModule.setup('docs', app, documentFactory);
   }
 
-  await app.listen(process.env.PORT ?? 3000);
-  logger.log(`Server is running on port ${process.env.PORT ?? 3000}`);
+  const port = configService.get<number>('PORT') ?? 3000;
+  await app.listen(port);
+  logger.log(`Server is running on port ${port}`);
 }
 bootstrap();

@@ -134,9 +134,8 @@ export class AuthService {
         });
       }
       const { password: destructuring, ...rest } = user;
-      const token = this.jwtService.sign(rest, {
-        secret: process.env.JWT_SECRET,
-      });
+      // El secret es tomado del JwtModule.registerAsync (ConfigService)
+      const token = this.jwtService.sign(rest);
       if (!token) {
         throw new ManagerError({
           type: 'INTERNAL_SERVER_ERROR',
@@ -145,11 +144,8 @@ export class AuthService {
       }
       return { user: rest, token };
     } catch (error) {
+      if (error instanceof ManagerError) throw error;
       ManagerError.createSignatureError(error.message);
-      throw new ManagerError({
-        type: 'UNAUTHORIZED',
-        message: 'Login failed',
-      });
     }
   }
 
@@ -186,7 +182,7 @@ export class AuthService {
     return { message: 'Si el correo está registrado, recibirá un enlace en breve' };
   }
 
-  async resetPassword(resetPasswordDto: any) {
+  async resetPassword(resetPasswordDto: { token: string; password: string }) {
     const { token, password } = resetPasswordDto;
     const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
 

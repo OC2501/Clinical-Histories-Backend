@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ManagerError } from 'src/common/errors/manager.error';
 import { PaginationDto } from 'src/common/dtos/pagination.dto';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -12,9 +12,13 @@ import { AuditoriasService } from 'src/auditorias/auditorias.service';
 import { AppointmentService } from 'src/appointment/appointment.service';
 import { PatientEntity } from 'src/patient/entities/patient.entity';
 import { PatientStatus } from 'src/common/enums/patient-status';
+import { UserPayload } from 'src/common/types/users';
+import { OrganizationRole, SystemRole } from 'src/common/enums/roles';
 
 @Injectable()
 export class ClinicalHistoryNoteService {
+  private readonly logger = new Logger(ClinicalHistoryNoteService.name);
+
   constructor(
     @InjectRepository(ClinicalHistoryNoteEntity)
     private readonly clinicalHistoryNoteRepository: Repository<ClinicalHistoryNoteEntity>,
@@ -28,7 +32,7 @@ export class ClinicalHistoryNoteService {
 
   async create(
     createClinicalHistoryNoteDto: CreateClinicalHistoryNoteDto,
-    user: any,
+    user: UserPayload,
   ) {
     const { clinicalHistoryId, ...rest } = createClinicalHistoryNoteDto;
     try {
@@ -80,7 +84,7 @@ export class ClinicalHistoryNoteService {
             user.id,
           );
         } catch (error) {
-          console.error('Error al crear cita automática:', error);
+          this.logger.warn(`Error al crear cita automática (no bloqueante): ${error?.message}`);
           // No lanzamos error para no interrumpir el guardado de la nota
         }
       }
@@ -115,14 +119,14 @@ export class ClinicalHistoryNoteService {
     }
   }
 
-  async findAll(paginationDto: PaginationDto, user: any) {
+  async findAll(paginationDto: PaginationDto, user: UserPayload) {
     const { page, limit } = paginationDto;
     const skip = (page - 1) * limit;
     const { id: userId, systemRole, organizationRole } = user;
     const isAdmin =
-      systemRole === 'SUPERADMIN' ||
-      organizationRole === 'ADMIN' ||
-      organizationRole === 'OWNER';
+      systemRole === SystemRole.SUPERADMIN ||
+      organizationRole === OrganizationRole.ADMIN ||
+      organizationRole === OrganizationRole.OWNER;
 
     try {
       const qb = this.clinicalHistoryNoteRepository
@@ -133,6 +137,7 @@ export class ClinicalHistoryNoteService {
           'clinicalHistory',
         )
         .leftJoinAndSelect('clinicalHistory.doctor', 'doctor')
+        .leftJoinAndSelect('clinicalHistory.patient', 'patient')
         .leftJoinAndSelect('doctor.user', 'user_alias')
         .take(limit)
         .skip(skip);
@@ -143,15 +148,16 @@ export class ClinicalHistoryNoteService {
 
       const [data, total] = await qb.getManyAndCount();
 
-      const dataWithDoctor = data.map((note) => ({
+      const dataWithDetails = data.map((note) => ({
         ...note,
         doctor: note.clinicalHistory?.doctor,
+        patient: note.clinicalHistory?.patient,
       }));
 
       const lastPage = Math.ceil(total / limit);
 
       return {
-        data: dataWithDoctor,
+        data: dataWithDetails,
         total,
         page,
         limit,
@@ -162,12 +168,12 @@ export class ClinicalHistoryNoteService {
     }
   }
 
-  async findOne(id: string, user: any) {
+  async findOne(id: string, user: UserPayload) {
     const { id: userId, systemRole, organizationRole } = user;
     const isAdmin =
-      systemRole === 'SUPERADMIN' ||
-      organizationRole === 'ADMIN' ||
-      organizationRole === 'OWNER';
+      systemRole === SystemRole.SUPERADMIN ||
+      organizationRole === OrganizationRole.ADMIN ||
+      organizationRole === OrganizationRole.OWNER;
     try {
       const qb = this.clinicalHistoryNoteRepository
         .createQueryBuilder('clinicalHistoryNote')
@@ -177,6 +183,7 @@ export class ClinicalHistoryNoteService {
           'clinicalHistory',
         )
         .leftJoinAndSelect('clinicalHistory.doctor', 'doctor')
+        .leftJoinAndSelect('clinicalHistory.patient', 'patient')
         .leftJoinAndSelect('doctor.user', 'user_alias');
 
       if (!isAdmin) {
@@ -195,6 +202,7 @@ export class ClinicalHistoryNoteService {
       return {
         ...clinicalHistoryNote,
         doctor: clinicalHistoryNote.clinicalHistory?.doctor,
+        patient: clinicalHistoryNote.clinicalHistory?.patient,
       };
     } catch (error) {
       ManagerError.createSignatureError(error.message);
@@ -204,7 +212,7 @@ export class ClinicalHistoryNoteService {
   async update(
     id: string,
     updateClinicalHistoryNoteDto: UpdateClinicalHistoryNoteDto,
-    user: any,
+    user: UserPayload,
   ) {
     try {
       await this.findOne(id, user);
@@ -239,7 +247,7 @@ export class ClinicalHistoryNoteService {
     }
   }
 
-  async remove(id: string, user: any) {
+  async remove(id: string, user: UserPayload) {
     try {
       const note = await this.findOne(id, user);
 

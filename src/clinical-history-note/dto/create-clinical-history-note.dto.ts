@@ -23,6 +23,30 @@ export class CreateClinicalHistoryNoteDto {
   estadoSubjetivo: string;
 
   @ApiPropertyOptional({
+    example: 'BP 120/80, HR 80, no signs of distress',
+    description: 'Objective status of the patient (vital signs, physical exam)',
+  })
+  @IsString()
+  @IsOptional()
+  objetivo?: string;
+
+  @ApiPropertyOptional({
+    example: 'Acute bronchitis',
+    description: 'Diagnosis for the current visit',
+  })
+  @IsString()
+  @IsOptional()
+  diagnostico?: string;
+
+  @ApiPropertyOptional({
+    example: 'Amoxicillin 500mg every 8 hours',
+    description: 'Current treatment plan',
+  })
+  @IsString()
+  @IsOptional()
+  tratamientoActual?: string;
+
+  @ApiPropertyOptional({
     example: 'Reduced coughing',
     description: 'Changes in symptoms',
   })

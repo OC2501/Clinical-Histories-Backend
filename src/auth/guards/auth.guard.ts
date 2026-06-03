@@ -40,9 +40,8 @@ export class AuthGuard implements CanActivate {
   }
 
   private async verifyToken(token: string): Promise<OmitPassword> {
-    const payload = await this.jwtService.verifyAsync<OmitPassword>(token, {
-      secret: process.env.JWT_SECRET,
-    });
+    // El secret es tomado del JwtModule.registerAsync (ConfigService)
+    const payload = await this.jwtService.verifyAsync<OmitPassword>(token);
     if (!payload.id) {
       throw new UnauthorizedException('Invalid token!');
     }

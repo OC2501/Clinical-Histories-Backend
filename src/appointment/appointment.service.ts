@@ -62,11 +62,12 @@ export class AppointmentService {
         });
       }
 
-      // Optional: ensure patient is assigned to the given doctor
+      // Solo verificar si el paciente tiene un doctor asignado que sea diferente al solicitado
+      // Si patient.doctor es null (paciente sin doctor asignado), se permite la cita
       if (patient.doctor && patient.doctor.id !== finalDoctorId) {
         throw new ManagerError({
-          type: 'NOT_FOUND',
-          message: 'Patient not assigned to the specified doctor',
+          type: 'CONFLICT',
+          message: 'El paciente no está asignado al doctor especificado',
         });
       }
 
