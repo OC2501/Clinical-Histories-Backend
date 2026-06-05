@@ -4,7 +4,6 @@ services:
     name: historias-clinicas-backend
     runtime: docker
     plan: free
-    # Usará el Dockerfile de la raíz del proyecto backend
     dockerfilePath: Dockerfile
     dockerContext: .
     envVars:
@@ -12,32 +11,22 @@ services:
         value: production
       - key: PORT
         value: 3000
-      # Conexión automática con la base de datos de Render
+      # Credenciales de conexión a Base de Datos Externa (se configuran en Render)
       - key: DB_HOST
-        fromDatabase:
-          name: historias-clinicas-db
-          property: host
+        sync: false
       - key: DB_PORT
-        fromDatabase:
-          name: historias-clinicas-db
-          property: port
+        value: "5432"
       - key: POSTGRES_USER
-        fromDatabase:
-          name: historias-clinicas-db
-          property: user
+        sync: false
       - key: POSTGRES_PASSWORD
-        fromDatabase:
-          name: historias-clinicas-db
-          property: password
+        sync: false
       - key: POSTGRES_DB
-        fromDatabase:
-          name: historias-clinicas-db
-          property: database
+        sync: false
       - key: DB_SSL
         value: "true"
       # Seguridad (JWT)
       - key: JWT_SECRET
-        generateValue: true # Render generará una clave aleatoria fuerte automáticamente
+        generateValue: true
       # Configuración de Correo (SMTP)
       - key: MAIL_HOST
         value: smtp.gmail.com
@@ -46,16 +35,9 @@ services:
       - key: MAIL_USER
         value: soportehistoriasclinicas@gmail.com
       - key: MAIL_PASS
-        sync: false # Debes rellenar este valor de forma manual en el panel de Render
+        sync: false
       - key: MAIL_FROM
         value: soportehistoriasclinicas@gmail.com
-      # URL del Frontend (Vercel) para configurar CORS y Email Enlaces
+      # URL del Frontend (Vercel)
       - key: FRONTEND_URL
-        value: https://historias-clinicas-frontend.vercel.app # Reemplazar por tu URL final de Vercel
-
-databases:
-  # Base de Datos PostgreSQL
-  - name: historias-clinicas-db
-    plan: free
-    databaseName: clinical_history
-    user: db_admin
+        value: https://historias-clinicas-frontend.vercel.app
