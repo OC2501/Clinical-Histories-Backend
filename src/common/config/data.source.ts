@@ -15,6 +15,7 @@ export const DataSourceConfig: DataSourceOptions = {
   username: configService.get('POSTGRES_USER'),
   password: configService.get('POSTGRES_PASSWORD'),
   database: configService.get('POSTGRES_DB'),
+  ssl: configService.get('DB_SSL') === 'true' ? { rejectUnauthorized: false } : false,
   entities: [__dirname + '/../../**/**/*.entity{.ts,.js}'],
   migrations: [__dirname + '/../../migrations/*{.ts,.js}'],
   synchronize: false,
