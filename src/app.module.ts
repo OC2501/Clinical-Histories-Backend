@@ -19,6 +19,7 @@ import { AuditoriasModule } from './auditorias/auditorias.module';
 import { GeneralReportsModule } from './general-reports/general-reports.module';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { AlertsModule } from './alerts/alerts.module';
+import { HealthController } from './health.controller';
 
 @Module({
   imports: [
@@ -48,7 +49,7 @@ import { AlertsModule } from './alerts/alerts.module';
     }]),
     AlertsModule,
   ],
-  controllers: [],
+  controllers: [HealthController],
   providers: [],
 })
 export class AppModule {}
