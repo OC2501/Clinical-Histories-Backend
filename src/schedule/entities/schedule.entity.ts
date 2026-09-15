@@ -8,6 +8,9 @@ export class ScheduleEntity extends BaseEntity {
   @Column()
   diaSemana: number; // 0-6 (Domingo-Sábado)
 
+  @Column({ type: 'date', nullable: true })
+  fecha?: string;
+
   @Column({ type: 'time' })
   horaInicio: string;
 

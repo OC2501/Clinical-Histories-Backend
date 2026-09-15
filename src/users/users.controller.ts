@@ -67,6 +67,17 @@ export class UsersController {
     return this.usersService.findAll(paginationDto, user);
   }
 
+  @Get('nurses')
+  @ApiOperation({ summary: 'Get all nurses for the organization' })
+  @ApiResponse({
+    status: 200,
+    description: 'Get all nurses',
+    type: [UserEntity],
+  })
+  getNurses(@CurrentUser() user: Express.UserPayload) {
+    return this.usersService.findNurses(user);
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Get user by id' })
   @ApiParam({

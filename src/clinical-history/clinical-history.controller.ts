@@ -124,6 +124,22 @@ export class ClinicalHistoryController {
     );
   }
 
+  @Patch(':id/documents')
+  @ApiOperation({ summary: 'Update clinical history documents list' })
+  @ApiParam({
+    name: 'id',
+    description: 'Clinical History ID',
+    type: 'string',
+    format: 'uuid',
+  })
+  updateDocuments(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body('documents') documents: any[],
+    @CurrentUser() user: Express.UserPayload,
+  ) {
+    return this.clinicalHistoryService.updateDocuments(id, documents, user);
+  }
+
   @Delete(':id')
   @ApiOperation({ summary: 'Delete clinical history' })
   @ApiParam({

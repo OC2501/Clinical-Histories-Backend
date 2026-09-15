@@ -23,6 +23,16 @@ export class CreateScheduleDto {
   diaSemana: number;
 
   @ApiProperty({
+    description: 'Fecha específica para el horario (opcional)',
+    example: '2026-08-31',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'La fecha debe estar en formato YYYY-MM-DD' })
+  fecha?: string;
+
+  @ApiProperty({
     description: 'Hora de inicio en formato HH:MM',
     example: '08:00',
     pattern: '^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$',

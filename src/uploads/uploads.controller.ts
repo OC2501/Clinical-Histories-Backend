@@ -24,6 +24,8 @@ import {
 import { join, extname } from 'path';
 import { v4 as uuidv4 } from 'uuid';
 
+import { PublicAccess } from 'src/auth/decorators/public.decorator';
+
 const multerOptions = {
   storage: diskStorage({
     destination: join(process.cwd(), 'uploads'),
@@ -33,7 +35,7 @@ const multerOptions = {
     },
   }),
   limits: {
-    fileSize: 10 * 1024 * 1024, // 10MB
+    fileSize: 25 * 1024 * 1024, // 25MB
   },
 };
 
@@ -101,6 +103,7 @@ export class UploadsController {
     });
   }
 
+  @PublicAccess()
   @Get('file/:filename')
   @ApiOperation({ summary: 'Obtener un archivo por nombre' })
   getFile(@Param('filename') filename: string, @Res() res: Response) {

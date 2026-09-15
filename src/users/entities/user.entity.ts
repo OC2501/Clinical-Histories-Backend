@@ -20,6 +20,9 @@ export class UserEntity extends BaseEntity {
   @Column({ unique: true })
   email: string;
 
+  @Column({ unique: true, nullable: true })
+  username?: string;
+
   @Exclude() // Para que no se exponga el password al serializar el usuario
   @Column()
   password: string; // Hash
@@ -64,6 +67,20 @@ export class UserEntity extends BaseEntity {
     (consultingRoom) => consultingRoom.user,
   )
   consultingRooms: ConsultingRoomEntity[];
+
+  @Column({ name: 'security_question_1', nullable: true })
+  securityQuestion1?: string;
+
+  @Exclude({ toPlainOnly: true })
+  @Column({ name: 'security_answer_1', nullable: true, select: false })
+  securityAnswer1?: string;
+
+  @Column({ name: 'security_question_2', nullable: true })
+  securityQuestion2?: string;
+
+  @Exclude({ toPlainOnly: true })
+  @Column({ name: 'security_answer_2', nullable: true, select: false })
+  securityAnswer2?: string;
 
   @Column({ nullable: true, select: false })
   resetPasswordToken?: string;

@@ -8,6 +8,7 @@ export enum OrganizationRole {
   MEDICAL_DIRECTOR = 'MEDICAL_DIRECTOR', // Director Médico
   ADMIN = 'ADMIN', // Administrador del centro
   DOCTOR = 'DOCTOR', // Médico Especialista / General
+  NURSE = 'NURSE', // Enfermero/a
   SECRETARY = 'SECRETARY', // Recepcionista / Secretaria
 }
 

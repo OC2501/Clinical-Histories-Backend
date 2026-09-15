@@ -25,7 +25,8 @@ export class SpecialtyTemplateEntity extends BaseEntity {
           | 'select'
           | 'radio'
           | 'checkbox'
-          | 'date';
+          | 'date'
+          | 'rich-text';
         opciones?: string[]; // para select/radio
         required: boolean;
         placeholder?: string;

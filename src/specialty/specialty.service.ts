@@ -28,18 +28,11 @@ export class SpecialtyService {
           message: 'User not found!',
         });
       }
-      const doctor = user.doctorProfile;
-
-      if (!doctor) {
-        throw new ManagerError({
-          type: 'NOT_FOUND',
-          message: 'Doctor profile not found for this user!',
-        });
-      }
+      const doctor = user.doctorProfile ?? null;
 
       const newSpecialty = this.specialtyTemplateRepository.create({
         ...rest,
-        doctor,
+        ...(doctor ? { doctor } : {}),
       });
 
       const specialty =
@@ -59,6 +52,7 @@ export class SpecialtyService {
     }
   }
 
+
   async findAll(paginationDto: PaginationDto, user: UserPayload) {
     const { page, limit } = paginationDto;
     const skip = (page - 1) * limit;
@@ -75,9 +69,10 @@ export class SpecialtyService {
 
       // 1. Filtrado por organización
       if (systemRole !== SystemRole.SUPERADMIN) {
-        qb.andWhere('doctor.organization_id = :orgId', {
-          orgId: user['organization']?.id,
-        });
+        qb.andWhere(
+          '(specialtyTemplate.organization_id = :orgId OR doctor.organization_id = :orgId)',
+          { orgId: user['organization']?.id },
+        );
       }
 
       // 2. Visibilidad para NO admins
@@ -87,7 +82,10 @@ export class SpecialtyService {
         organizationRole === OrganizationRole.OWNER;
 
       if (!isOrgAdmin) {
-        qb.andWhere('user_ref.id = :userId', { userId });
+        qb.andWhere(
+          '(specialtyTemplate.doctorId IS NULL OR user_ref.id = :userId)',
+          { userId },
+        );
       }
 
       const [data, total] = await qb.getManyAndCount();
@@ -118,9 +116,10 @@ export class SpecialtyService {
 
       // 1. Filtrado por organización
       if (systemRole !== SystemRole.SUPERADMIN) {
-        qb.andWhere('doctor.organization_id = :orgId', {
-          orgId: user['organization']?.id,
-        });
+        qb.andWhere(
+          '(specialtyTemplate.organization_id = :orgId OR doctor.organization_id = :orgId)',
+          { orgId: user['organization']?.id },
+        );
       }
 
       // 2. Visibilidad para NO admins
@@ -130,7 +129,10 @@ export class SpecialtyService {
         organizationRole === OrganizationRole.OWNER;
 
       if (!isOrgAdmin) {
-        qb.andWhere('user_ref.id = :userId', { userId });
+        qb.andWhere(
+          '(specialtyTemplate.doctorId IS NULL OR user_ref.id = :userId)',
+          { userId },
+        );
       }
 
       const specialty = await qb.getOne();
@@ -160,9 +162,10 @@ export class SpecialtyService {
 
       // 1. Filtrado por organización
       if (systemRole !== 'SUPERADMIN') {
-        qb.andWhere('doctor.organization_id = :orgId', {
-          orgId: user['organization']?.id,
-        });
+        qb.andWhere(
+          '(specialtyTemplate.organization_id = :orgId OR doctor.organization_id = :orgId)',
+          { orgId: user['organization']?.id },
+        );
       }
 
       // 2. No aplicamos restricción de userId aquí porque queremos que los doctores de la misma clínica compartan plantillas?

@@ -62,15 +62,6 @@ export class AppointmentService {
         });
       }
 
-      // Solo verificar si el paciente tiene un doctor asignado que sea diferente al solicitado
-      // Si patient.doctor es null (paciente sin doctor asignado), se permite la cita
-      if (patient.doctor && patient.doctor.id !== finalDoctorId) {
-        throw new ManagerError({
-          type: 'CONFLICT',
-          message: 'El paciente no está asignado al doctor especificado',
-        });
-      }
-
       const consultingRoom = await this.consultingRoomService.findOne(
         consultingRoomId,
         user as unknown as UserPayload,
@@ -138,28 +129,35 @@ export class AppointmentService {
         .leftJoinAndSelect('appointment.doctor', 'doctor')
         .leftJoin('doctor.user', 'user_alias')
         .leftJoinAndSelect('appointment.patient', 'patient')
-        .leftJoinAndSelect('appointment.consultingRoom', 'consultingRoom')
-        .take(limit)
-        .skip(skip);
+        .leftJoinAndSelect('appointment.consultingRoom', 'consultingRoom');
 
-      // 1. Filtrado por organización
-      if (systemRole !== SystemRole.SUPERADMIN) {
-        qb.andWhere('appointment.organization_id = :orgId', {
-          orgId: user['organization']?.id,
+      if (paginationDto.search) {
+        const words = paginationDto.search.toLowerCase().trim().split(/\s+/);
+        words.forEach((word, idx) => {
+          const pattern = `%${word}%`;
+          qb.andWhere(
+            `(LOWER(patient.firstName) LIKE :word_${idx} OR LOWER(patient.lastName) LIKE :word_${idx} OR LOWER(patient.identificationNumber) LIKE :word_${idx})`,
+            { [`word_${idx}`]: pattern },
+          );
         });
       }
 
-      // 2. Visibilidad para NO admins
-      const isOrgAdmin =
-        systemRole === SystemRole.SUPERADMIN ||
-        organizationRole === OrganizationRole.ADMIN ||
-        organizationRole === OrganizationRole.OWNER;
-
-      if (!isOrgAdmin) {
-        qb.andWhere('user_alias.id = :userId', { userId });
+      if (paginationDto.gender) {
+        qb.andWhere('patient.gender = :gender', { gender: paginationDto.gender });
       }
 
-      const [data, total] = await qb.getManyAndCount();
+      if (paginationDto.gerencia) {
+        qb.andWhere('patient.gerencia = :gerencia', { gerencia: paginationDto.gerencia });
+      }
+
+      // 1. Filtrado por organización (Toda la organización comparte acceso)
+      if (systemRole !== SystemRole.SUPERADMIN && user['organization']?.id) {
+        qb.andWhere('appointment.organization_id = :orgId', {
+          orgId: user['organization'].id,
+        });
+      }
+
+      const [data, total] = await qb.take(limit).skip(skip).getManyAndCount();
 
       const lastPage = Math.ceil(total / limit);
 
@@ -190,21 +188,11 @@ export class AppointmentService {
         .leftJoinAndSelect('appointment.patient', 'patient')
         .leftJoinAndSelect('appointment.consultingRoom', 'consultingRoom');
 
-      // 1. Filtrado por organización
+      // 1. Filtrado por organización (Toda la organización comparte acceso)
       if (systemRole !== SystemRole.SUPERADMIN) {
         qb.andWhere('appointment.organization_id = :orgId', {
           orgId: user['organization']?.id,
         });
-      }
-
-      // 2. Visibilidad para NO admins
-      const isOrgAdmin =
-        systemRole === SystemRole.SUPERADMIN ||
-        organizationRole === OrganizationRole.ADMIN ||
-        organizationRole === OrganizationRole.OWNER;
-
-      if (!isOrgAdmin) {
-        qb.andWhere('user_alias.id = :userId', { userId });
       }
 
       const appointment = await qb.getOne();

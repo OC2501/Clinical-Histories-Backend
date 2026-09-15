@@ -10,6 +10,8 @@ import {
   Query,
   UseInterceptors,
   ClassSerializerInterceptor,
+  UsePipes,
+  ValidationPipe,
 } from '@nestjs/common';
 import { ClinicalHistoryNoteService } from './clinical-history-note.service';
 import { CreateClinicalHistoryNoteDto } from './dto/create-clinical-history-note.dto';
@@ -17,7 +19,7 @@ import { UpdateClinicalHistoryNoteDto } from './dto/update-clinical-history-note
 import { PaginationDto } from 'src/common/dtos/pagination.dto';
 import { Auth } from 'src/common/decorators/auth.decorators';
 import { CurrentUser } from 'src/common/decorators/current-user.decorator';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 
 @ApiTags('Clinical History Note')
 @ApiBearerAuth()
@@ -71,6 +73,19 @@ export class ClinicalHistoryNoteController {
       updateClinicalHistoryNoteDto,
       user,
     );
+  }
+
+  @Patch(':id/documents')
+  @UsePipes(new ValidationPipe({ transform: false, whitelist: false }))
+  @ApiOperation({ summary: 'Update clinical history note documents list' })
+  @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+  @ApiResponse({ status: 200, description: 'Documents updated successfully' })
+  updateDocuments(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body('documents') documents: any[],
+    @CurrentUser() user: Express.UserPayload,
+  ) {
+    return this.clinicalHistoryNoteService.updateDocuments(id, documents, user);
   }
 
   @Delete(':id')

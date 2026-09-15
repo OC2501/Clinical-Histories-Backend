@@ -93,7 +93,7 @@ export class ScheduleService {
       const qb = this.ScheduleRepository.createQueryBuilder('schedule')
         .where({ isActive: true })
         .leftJoinAndSelect('schedule.doctor', 'doctor')
-        .leftJoin('doctor.user', 'user_ref')
+        .leftJoinAndSelect('doctor.user', 'user_ref')
         .leftJoinAndSelect('schedule.consultingRoom', 'consultingRoom')
         .take(limit)
         .skip(skip);
@@ -105,17 +105,7 @@ export class ScheduleService {
         });
       }
 
-      // 2. Visibilidad para NO admins
-      const isOrgAdmin =
-        systemRole === SystemRole.SUPERADMIN ||
-        organizationRole === OrganizationRole.ADMIN ||
-        organizationRole === OrganizationRole.OWNER ||
-        organizationRole === OrganizationRole.SECRETARY ||
-        organizationRole === OrganizationRole.MEDICAL_DIRECTOR;
-
-      if (!isOrgAdmin) {
-        qb.andWhere('user_ref.id = :userId', { userId });
-      }
+      // Todos los usuarios de la organización pueden ver los horarios configurados para la misma.
 
       const [data, total] = await qb.getManyAndCount();
 
@@ -140,7 +130,7 @@ export class ScheduleService {
       const qb = this.ScheduleRepository.createQueryBuilder('schedule')
         .where({ id, isActive: true })
         .leftJoinAndSelect('schedule.doctor', 'doctor')
-        .leftJoin('doctor.user', 'user_ref')
+        .leftJoinAndSelect('doctor.user', 'user_ref')
         .leftJoinAndSelect('schedule.consultingRoom', 'consultingRoom');
 
       // 1. Filtrado por organización
@@ -150,17 +140,7 @@ export class ScheduleService {
         });
       }
 
-      // 2. Visibilidad para NO admins
-      const isOrgAdmin =
-        systemRole === SystemRole.SUPERADMIN ||
-        organizationRole === OrganizationRole.ADMIN ||
-        organizationRole === OrganizationRole.OWNER ||
-        organizationRole === OrganizationRole.SECRETARY ||
-        organizationRole === OrganizationRole.MEDICAL_DIRECTOR;
-
-      if (!isOrgAdmin) {
-        qb.andWhere('user_ref.id = :userId', { userId });
-      }
+      // Visibilidad compartida a nivel de organización.
 
       const schedule = await qb.getOne();
 

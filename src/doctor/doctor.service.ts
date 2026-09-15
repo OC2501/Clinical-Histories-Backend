@@ -127,10 +127,7 @@ export class DoctorService {
       const qb = this.DoctorRepository.createQueryBuilder('doctor')
         .where({ id, isActive: true })
         .leftJoinAndSelect('doctor.user', 'user')
-        .leftJoinAndSelect('doctor.patients', 'patients')
-        .leftJoinAndSelect('doctor.appointments', 'appointments')
         .leftJoinAndSelect('doctor.schedules', 'schedules')
-        .leftJoinAndSelect('doctor.clinicalHistories', 'clinicalHistories')
         .leftJoinAndSelect('doctor.specialtyTemplates', 'specialtyTemplates');
 
       // 1. Filtrado por organización
@@ -180,48 +177,41 @@ export class DoctorService {
       const { id: userId, systemRole, organizationRole } = user;
       const organizationId = user['organization']?.id;
 
-      // 1. Get Doctor ID if not admin
+      // 1. Get Doctor ID if not admin or general staff (Nurses and Secretaries have clinic-wide visibility)
       let doctorId: string | null = null;
-      const isAdmin =
+      const isGeneralStaff =
         systemRole === SystemRole.SUPERADMIN ||
         organizationRole === OrganizationRole.ADMIN ||
         organizationRole === OrganizationRole.OWNER ||
-        organizationRole === OrganizationRole.MEDICAL_DIRECTOR;
+        organizationRole === OrganizationRole.MEDICAL_DIRECTOR ||
+        organizationRole === OrganizationRole.NURSE ||
+        organizationRole === OrganizationRole.SECRETARY;
 
-      if (!isAdmin) {
+      if (!isGeneralStaff) {
         const doctor = await this.DoctorRepository.findOne({
           where: { user: { id: userId }, isActive: true },
           select: ['id'],
         });
         if (!doctor) {
-          if (systemRole === 'DOCTOR' || organizationRole === 'DOCTOR') {
-            return {
-              status: { statusCode: 200, statusMsg: 'OK', error: null },
-              data: {
-                totalPatients: 0,
-                todayAppointments: 0,
-                pendingAppointments: 0,
-                appointmentsByStatus: {},
-              },
-            };
-          }
-          throw new ManagerError({
-            type: 'NOT_FOUND',
-            message: 'Doctor profile not found',
-          });
+          return {
+            status: { statusCode: 200, statusMsg: 'OK', error: null },
+            data: {
+              totalPatients: 0,
+              todayAppointments: 0,
+              pendingAppointments: 0,
+              appointmentsByStatus: {},
+            },
+          };
         }
         doctorId = doctor.id;
       }
 
-      // 2. Count Patients
+      // 2. Count Patients (Total patients in the organization)
       const patientQb = this.DoctorRepository.manager
         .createQueryBuilder(PatientEntity, 'patient')
-        .leftJoin('patient.doctor', 'doctor')
         .where('patient.isActive = :isActive', { isActive: true });
 
-      if (doctorId) {
-        patientQb.andWhere('doctor.id = :doctorId', { doctorId });
-      } else if (organizationId && systemRole !== SystemRole.SUPERADMIN) {
+      if (organizationId && systemRole !== SystemRole.SUPERADMIN) {
         patientQb.andWhere('patient.organization_id = :orgId', {
           orgId: organizationId,
         });

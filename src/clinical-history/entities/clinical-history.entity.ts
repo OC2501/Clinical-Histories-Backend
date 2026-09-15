@@ -50,6 +50,18 @@ export class ClinicalHistoryEntity extends BaseEntity {
   @Column({ type: 'jsonb', nullable: true })
   planManejo: any;
 
+  // === EXÁMENES COMPLEMENTARIOS Y DOCUMENTOS ADJUNTOS ===
+  @Column({ type: 'jsonb', nullable: true })
+  documents: Array<{
+    id: string;
+    name: string;
+    url: string;
+    fileType: string;
+    size: number;
+    category: string;
+    createdAt: string;
+  }>;
+
   // === RELACIONES ===
   @ManyToOne(() => PatientEntity, (patient) => patient.clinicalHistories)
   @JoinColumn({ name: 'patientId' })

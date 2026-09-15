@@ -19,7 +19,7 @@ export class MailService {
 
   async sendPasswordResetEmail(to: string, token: string, userName: string) {
     const resetUrl = `${this.configService.get<string>('FRONTEND_URL')}/reset-password/${token}`;
-    
+
     const mailOptions = {
       from: `"EHR System Support" <${this.configService.get<string>('MAIL_FROM')}>`,
       to,

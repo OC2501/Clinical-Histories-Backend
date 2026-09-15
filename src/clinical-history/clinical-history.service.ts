@@ -75,6 +75,7 @@ export class ClinicalHistoryService {
         ...formData,
         doctor,
         patient,
+        documents: rest.documents || [],
       });
 
       if (!clinicalHistory) {
@@ -82,6 +83,17 @@ export class ClinicalHistoryService {
           type: 'CONFLICT',
           message: 'Clinical history not created!',
         });
+      }
+
+      if (patient?.id && rest.documents && Array.isArray(rest.documents) && rest.documents.length > 0) {
+        await this.syncDocumentsWithPatient(
+          patient.id,
+          clinicalHistory.id,
+          clinicalHistory.specialty,
+          clinicalHistory.fecha,
+          rest.documents,
+          user as unknown as UserPayload,
+        );
       }
 
       return clinicalHistory;
@@ -102,29 +114,35 @@ export class ClinicalHistoryService {
         .where({ isActive: true })
         .leftJoinAndSelect('clinicalHistory.doctor', 'doctor')
         .leftJoinAndSelect('doctor.user', 'user_alias')
-        .leftJoinAndSelect('clinicalHistory.patient', 'patient')
-        .leftJoinAndSelect('clinicalHistory.notes', 'notes')
-        .take(limit)
-        .skip(skip);
+        .leftJoinAndSelect('clinicalHistory.patient', 'patient');
 
-      // 1. Filtrado por organización (vía paciente)
-      if (systemRole !== SystemRole.SUPERADMIN) {
-        qb.andWhere('patient.organization_id = :orgId', {
-          orgId: user['organization']?.id,
+      if (paginationDto.search) {
+        const words = paginationDto.search.toLowerCase().trim().split(/\s+/);
+        words.forEach((word, idx) => {
+          const pattern = `%${word}%`;
+          qb.andWhere(
+            `(LOWER(patient.firstName) LIKE :word_${idx} OR LOWER(patient.lastName) LIKE :word_${idx} OR LOWER(patient.identificationNumber) LIKE :word_${idx} OR LOWER(doctor.specialty) LIKE :word_${idx})`,
+            { [`word_${idx}`]: pattern },
+          );
         });
       }
 
-      // 2. Visibilidad para NO admins
-      const isOrgAdmin =
-        systemRole === SystemRole.SUPERADMIN ||
-        organizationRole === OrganizationRole.ADMIN ||
-        organizationRole === OrganizationRole.OWNER;
-
-      if (!isOrgAdmin) {
-        qb.andWhere('user_alias.id = :userId', { userId });
+      if (paginationDto.gender) {
+        qb.andWhere('patient.gender = :gender', { gender: paginationDto.gender });
       }
 
-      const [data, total] = await qb.getManyAndCount();
+      if (paginationDto.gerencia) {
+        qb.andWhere('patient.gerencia = :gerencia', { gerencia: paginationDto.gerencia });
+      }
+
+      // 1. Filtrado por organización (vía paciente - toda la organización comparte acceso)
+      if (systemRole !== SystemRole.SUPERADMIN && user['organization']?.id) {
+        qb.andWhere('patient.organization_id = :orgId', {
+          orgId: user['organization'].id,
+        });
+      }
+
+      const [data, total] = await qb.take(limit).skip(skip).getManyAndCount();
 
       const lastPage = Math.ceil(total / limit);
 
@@ -162,16 +180,6 @@ export class ClinicalHistoryService {
         });
       }
 
-      // 2. Visibilidad para NO admins
-      const isOrgAdmin =
-        systemRole === SystemRole.SUPERADMIN ||
-        organizationRole === OrganizationRole.ADMIN ||
-        organizationRole === OrganizationRole.OWNER;
-
-      if (!isOrgAdmin) {
-        qb.andWhere('user_alias.id = :userId', { userId });
-      }
-
       const clinicalHistory = await qb.getOne();
 
       if (!clinicalHistory) {
@@ -197,9 +205,15 @@ export class ClinicalHistoryService {
       // Verificar propiedad (findOne ya aplica los filtros por rol e organización)
       await this.findOne(id, user);
 
+      const { formData, doctorId, patientId, ...rest } = updateClinicalHistoryDto;
+      const updateData: any = {
+        ...rest,
+        ...(formData ? formData : {}),
+      };
+
       const result = await this.clinicalHistoryRepository.update(
         { id, isActive: true },
-        updateClinicalHistoryDto,
+        updateData,
       );
       if (result.affected && result.affected === 0) {
         throw new ManagerError({
@@ -208,10 +222,89 @@ export class ClinicalHistoryService {
         });
       }
 
+      const updatedHistory = await this.findOne(id, user);
+
+      if (rest.documents !== undefined && updatedHistory?.patient?.id) {
+        await this.syncDocumentsWithPatient(
+          updatedHistory.patient.id,
+          updatedHistory.id,
+          updatedHistory.specialty,
+          updatedHistory.fecha,
+          rest.documents || [],
+          user,
+        );
+      }
+
+      return updatedHistory;
+    } catch (error) {
+      if (error instanceof Error && 'getStatus' in error) throw error;
+      ManagerError.createSignatureError(error.message);
+    }
+  }
+
+  async updateDocuments(
+    id: string,
+    documents: any[],
+    user: UserPayload,
+  ) {
+    try {
+      const history = await this.findOne(id, user);
+
+      await this.clinicalHistoryRepository.update(
+        { id, isActive: true },
+        { documents: documents || [] } as any,
+      );
+
+      if (history.patient?.id) {
+        await this.syncDocumentsWithPatient(
+          history.patient.id,
+          history.id,
+          history.specialty,
+          history.fecha,
+          documents || [],
+          user,
+        );
+      }
+
       return await this.findOne(id, user);
     } catch (error) {
       if (error instanceof Error && 'getStatus' in error) throw error;
       ManagerError.createSignatureError(error.message);
+    }
+  }
+
+  private async syncDocumentsWithPatient(
+    patientId: string,
+    historyId: string,
+    specialty: string,
+    fecha: any,
+    historyDocuments: any[],
+    user: UserPayload,
+  ) {
+    try {
+      const patient = await this.patientService.findOne(patientId, user);
+      if (!patient) return;
+
+      const dateStr = fecha
+        ? typeof fecha === 'string'
+          ? fecha.split('T')[0]
+          : new Date(fecha).toISOString().split('T')[0]
+        : '';
+
+      const currentPatientDocs = (Array.isArray(patient.documents) ? patient.documents : [])
+        .filter((d: any) => d && typeof d === 'object' && d.clinicalHistoryId !== historyId);
+
+      const enrichedHistoryDocs = (Array.isArray(historyDocuments) ? historyDocuments : []).map((doc: any) => ({
+        ...doc,
+        clinicalHistoryId: historyId,
+        clinicalHistorySpecialty: specialty,
+        clinicalHistoryDate: dateStr,
+      }));
+
+      const updatedPatientDocs = [...currentPatientDocs, ...enrichedHistoryDocs];
+      await this.patientService.updateDocuments(patientId, updatedPatientDocs, user);
+    } catch (err) {
+      console.error('Error synchronizing clinical history documents to patient:', err);
     }
   }
 

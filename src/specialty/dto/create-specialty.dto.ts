@@ -3,13 +3,13 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateSpecialtyDto {
   @ApiProperty({
-    example: 'Cardiology Template',
+    example: 'Historia Clínica Neumonológica',
     description: 'The name of the specialty template',
   })
   @IsString()
   name: string;
 
-  @ApiProperty({ example: 'CARDIOLOGY', description: 'The specialty type' })
+  @ApiProperty({ example: 'NEUMONOLOGIA', description: 'The specialty type' })
   @IsString()
   specialty: string;
 
@@ -46,7 +46,8 @@ export class CreateSpecialtyDto {
           | 'select'
           | 'radio'
           | 'checkbox'
-          | 'date';
+          | 'date'
+          | 'rich-text';
         opciones?: string[];
         required: boolean;
         placeholder?: string;
@@ -55,10 +56,11 @@ export class CreateSpecialtyDto {
     }>;
   };
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     example: 'uuid-of-doctor',
-    description: 'The ID of the doctor associated with this specialty',
+    description: 'Optional: ID of the doctor associated with this specialty',
   })
+  @IsOptional()
   @IsUUID()
-  doctorId: string;
+  doctorId?: string;
 }

@@ -33,6 +33,19 @@ export class ClinicalHistoryNoteEntity extends BaseEntity {
   @Column({ type: 'varchar', nullable: true })
   horaCita: string;
 
+  @Column({ type: 'jsonb', nullable: true, default: () => "'[]'" })
+  documents: Array<{
+    id: string;
+    name: string;
+    url: string;
+    fileType: string;
+    size: number;
+    category: string;
+    createdAt: string;
+    noteId?: string;
+    clinicalHistoryId?: string;
+  }>;
+
   @ManyToOne(() => ClinicalHistoryEntity, (history) => history.notes)
   @JoinColumn({ name: 'clinicalHistoryId' })
   clinicalHistory: ClinicalHistoryEntity;

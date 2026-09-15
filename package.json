@@ -22,7 +22,8 @@
     "m:gen:dev": "set NODE_ENV=development && npm run orm:init migration:generate",
     "m:run:dev": "set NODE_ENV=development && npm run orm:init migration:run",
     "m:gen": "npm run orm:init migration:generate",
-    "m:run": "npm run orm:init migration:run"
+    "m:run": "npm run orm:init migration:run",
+    "seed:patients": "set NODE_ENV=development && ts-node -r tsconfig-paths/register src/seed/infoseed.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",

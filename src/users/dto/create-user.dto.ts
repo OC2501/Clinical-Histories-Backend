@@ -46,4 +46,13 @@ export class CreateUserDto {
   @IsEnum(OrganizationRole)
   @IsOptional()
   organizationRole?: OrganizationRole;
+
+  @ApiProperty({
+    example: 'johndoe',
+    description: 'The username of the user',
+    required: false,
+  })
+  @IsString()
+  @IsOptional()
+  username?: string;
 }

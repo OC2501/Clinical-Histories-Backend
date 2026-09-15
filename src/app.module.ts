@@ -20,6 +20,7 @@ import { GeneralReportsModule } from './general-reports/general-reports.module';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { AlertsModule } from './alerts/alerts.module';
 import { HealthController } from './health.controller';
+import { ConsultasModule } from './consultas/consultas.module';
 
 @Module({
   imports: [
@@ -48,6 +49,7 @@ import { HealthController } from './health.controller';
       limit: 10,  // 10 solicitudes por minuto globalmente
     }]),
     AlertsModule,
+    ConsultasModule,
   ],
   controllers: [HealthController],
   providers: [],

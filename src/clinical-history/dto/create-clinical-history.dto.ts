@@ -41,11 +41,28 @@ export class CreateClinicalHistoryDto {
   specialty: string; // 'NEUMONOLOGIA', 'CARDIOLOGIA', etc.
 
   @ApiPropertyOptional({
+    example: 'uuid-of-template',
+    description: 'The template ID used for the history',
+  })
+  @IsOptional()
+  @IsString()
+  templateId?: string;
+
+  @ApiPropertyOptional({
     type: () => FormDataDto,
     description: 'The form data associated with the clinical history',
   })
+  @IsOptional()
   @IsObject()
   @ValidateNested() // Activa la validación profunda
   @Type(() => FormDataDto)
   formData?: FormDataDto;
+
+  @ApiPropertyOptional({
+    description: 'List of complementary exams and attached documents',
+    type: 'array',
+  })
+  @IsOptional()
+  @IsArray()
+  documents?: any[];
 }

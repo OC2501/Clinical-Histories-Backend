@@ -7,6 +7,7 @@ import { ClinicalHistoryEntity } from '../clinical-history/entities/clinical-his
 import { ClinicalHistoryNoteEntity } from '../clinical-history-note/entities/clinical-history-note.entity';
 import { DoctorEntity } from '../doctor/entities/doctor.entity';
 import { AppointmentEntity } from '../appointment/entities/appointment.entity';
+import { ConsultaEntity } from '../consultas/entities/consulta.entity';
 import { AuthModule } from '../auth/auth.module';
 import { UsersModule } from '../users/users.module';
 
@@ -18,6 +19,7 @@ import { UsersModule } from '../users/users.module';
       ClinicalHistoryNoteEntity,
       DoctorEntity,
       AppointmentEntity,
+      ConsultaEntity,
     ]),
     AuthModule,
     UsersModule,

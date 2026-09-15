@@ -20,24 +20,43 @@ export class UploadsService {
     '.png',
     '.gif',
     '.webp',
+    '.svg',
     '.pdf',
+    '.doc',
+    '.docx',
+    '.xls',
+    '.xlsx',
+    '.txt',
+    '.csv',
+    '.zip',
+    '.rar',
+    '.dcm',
   ];
 
-  /**
-   * Allowed MIME types (verified by Multer from the file itself)
-   */
   private readonly allowedMimeTypes = [
     'image/jpeg',
     'image/png',
     'image/gif',
     'image/webp',
+    'image/svg+xml',
     'application/pdf',
+    'application/msword',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'application/vnd.ms-excel',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'text/plain',
+    'text/csv',
+    'application/zip',
+    'application/x-rar-compressed',
+    'application/x-zip-compressed',
+    'application/octet-stream',
+    'application/dicom',
   ];
 
   /**
-   * Max file size in bytes (10MB)
+   * Max file size in bytes (25MB)
    */
-  private readonly maxFileSize = 10 * 1024 * 1024;
+  private readonly maxFileSize = 25 * 1024 * 1024;
 
   /**
    * Validates the uploaded file by extension AND MIME type

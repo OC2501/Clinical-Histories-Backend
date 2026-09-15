@@ -33,8 +33,8 @@ export class AuditoriasService {
    * Registra una nueva entrada de auditoría
    */
   async record(
-    usuario: UserEntity,
-    organizacion: OrganizationEntity,
+    usuario: UserEntity | { id: string },
+    organizacion: OrganizationEntity | { id: string },
     accion: string,
     entidad: string,
     entidadId: string | null,

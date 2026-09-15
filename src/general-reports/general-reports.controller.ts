@@ -83,6 +83,21 @@ export class GeneralReportsController {
     );
   }
 
+  @Get('gerencias-distribution')
+  getGerenciasDistribution(
+    @Query('timeframe') timeframe?: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+    @CurrentUser() user?: any,
+  ) {
+    return this.generalReportsService.getGerenciasDistribution(
+      timeframe,
+      startDate,
+      endDate,
+      user,
+    );
+  }
+
   @Get('appointments-stats')
   getAppointmentsStats(
     @Query('timeframe') timeframe?: string,

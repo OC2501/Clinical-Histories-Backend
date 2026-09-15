@@ -29,6 +29,7 @@ export class ScheduleController {
 
   @Post()
   @ApiOperation({ summary: 'Create a schedule' })
+  @Auth('OWNER', 'MEDICAL_DIRECTOR', 'ADMIN', 'SECRETARY')
   create(
     @Body() createScheduleDto: CreateScheduleDto,
     @CurrentUser() user: Express.UserPayload,
@@ -56,6 +57,7 @@ export class ScheduleController {
 
   @Patch(':id')
   @ApiOperation({ summary: 'Update schedule' })
+  @Auth('OWNER', 'MEDICAL_DIRECTOR', 'ADMIN', 'SECRETARY')
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() updateScheduleDto: UpdateScheduleDto,
@@ -66,6 +68,7 @@ export class ScheduleController {
 
   @Delete(':id')
   @ApiOperation({ summary: 'Delete schedule' })
+  @Auth('OWNER', 'MEDICAL_DIRECTOR', 'ADMIN', 'SECRETARY')
   remove(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: Express.UserPayload,

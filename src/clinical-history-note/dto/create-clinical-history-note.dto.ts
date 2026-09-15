@@ -4,6 +4,7 @@ import {
   IsUUID,
   IsOptional,
   IsObject,
+  IsArray,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
@@ -107,4 +108,11 @@ export class CreateClinicalHistoryNoteDto {
   @IsUUID()
   @IsOptional()
   consultingRoomId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Attached complementary exams / documents',
+  })
+  @IsArray()
+  @IsOptional()
+  documents?: any[];
 }

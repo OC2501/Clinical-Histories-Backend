@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Inject, forwardRef } from '@nestjs/common';
 import { ManagerError } from 'src/common/errors/manager.error';
 import { PaginationDto } from 'src/common/dtos/pagination.dto';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -11,6 +11,7 @@ import { UsersService } from 'src/users/users.service';
 import { AuditoriasService } from 'src/auditorias/auditorias.service';
 import { AppointmentService } from 'src/appointment/appointment.service';
 import { PatientEntity } from 'src/patient/entities/patient.entity';
+import { PatientService } from 'src/patient/patient.service';
 import { PatientStatus } from 'src/common/enums/patient-status';
 import { UserPayload } from 'src/common/types/users';
 import { OrganizationRole, SystemRole } from 'src/common/enums/roles';
@@ -22,12 +23,15 @@ export class ClinicalHistoryNoteService {
   constructor(
     @InjectRepository(ClinicalHistoryNoteEntity)
     private readonly clinicalHistoryNoteRepository: Repository<ClinicalHistoryNoteEntity>,
+    @Inject(forwardRef(() => ClinicalHistoryService))
     private readonly clinicalHistoryService: ClinicalHistoryService,
     private readonly usersService: UsersService,
     private readonly auditoriasService: AuditoriasService,
     private readonly appointmentService: AppointmentService,
     @InjectRepository(PatientEntity)
     private readonly patientRepository: Repository<PatientEntity>,
+    @Inject(forwardRef(() => PatientService))
+    private readonly patientService: PatientService,
   ) {}
 
   async create(
@@ -96,6 +100,24 @@ export class ClinicalHistoryNoteService {
         });
       }
 
+      // 3. Sincronización de Exámenes Complementarios con el Paciente
+      if (
+        clinicalHistory?.patient?.id &&
+        rest.documents &&
+        Array.isArray(rest.documents) &&
+        rest.documents.length > 0
+      ) {
+        await this.syncDocumentsWithPatient(
+          clinicalHistory.patient.id,
+          clinicalHistoryNote.id,
+          clinicalHistory.id,
+          clinicalHistory.specialty,
+          clinicalHistoryNote.fecha,
+          rest.documents,
+          user,
+        );
+      }
+
       // Registro de Auditoría
       const fullUser = await this.usersService.findOne(user.id);
       if (
@@ -138,15 +160,35 @@ export class ClinicalHistoryNoteService {
         )
         .leftJoinAndSelect('clinicalHistory.doctor', 'doctor')
         .leftJoinAndSelect('clinicalHistory.patient', 'patient')
-        .leftJoinAndSelect('doctor.user', 'user_alias')
-        .take(limit)
-        .skip(skip);
+        .leftJoinAndSelect('doctor.user', 'user_alias');
 
-      if (!isAdmin) {
-        qb.andWhere('user_alias.id = :userId', { userId });
+      if (paginationDto.search) {
+        const words = paginationDto.search.toLowerCase().trim().split(/\s+/);
+        words.forEach((word, idx) => {
+          const pattern = `%${word}%`;
+          qb.andWhere(
+            `(LOWER(patient.firstName) LIKE :word_${idx} OR LOWER(patient.lastName) LIKE :word_${idx} OR LOWER(patient.identificationNumber) LIKE :word_${idx} OR LOWER(clinicalHistoryNote.subjetivo) LIKE :word_${idx})`,
+            { [`word_${idx}`]: pattern },
+          );
+        });
       }
 
-      const [data, total] = await qb.getManyAndCount();
+      if (paginationDto.gender) {
+        qb.andWhere('patient.gender = :gender', { gender: paginationDto.gender });
+      }
+
+      if (paginationDto.gerencia) {
+        qb.andWhere('patient.gerencia = :gerencia', { gerencia: paginationDto.gerencia });
+      }
+
+      // Filtrado por organización (vía paciente)
+      if (systemRole !== SystemRole.SUPERADMIN && user['organization']?.id) {
+        qb.andWhere('patient.organization_id = :orgId', {
+          orgId: user['organization'].id,
+        });
+      }
+
+      const [data, total] = await qb.take(limit).skip(skip).getManyAndCount();
 
       const dataWithDetails = data.map((note) => ({
         ...note,
@@ -186,10 +228,6 @@ export class ClinicalHistoryNoteService {
         .leftJoinAndSelect('clinicalHistory.patient', 'patient')
         .leftJoinAndSelect('doctor.user', 'user_alias');
 
-      if (!isAdmin) {
-        qb.andWhere('user_alias.id = :userId', { userId });
-      }
-
       const clinicalHistoryNote = await qb.getOne();
 
       if (!clinicalHistoryNote) {
@@ -228,6 +266,24 @@ export class ClinicalHistoryNoteService {
         });
       }
 
+      const updatedNote = await this.findOne(id, user);
+
+      // Sincronizar documentos con el perfil del paciente si vinieron en el DTO
+      if (
+        updateClinicalHistoryNoteDto.documents !== undefined &&
+        updatedNote?.clinicalHistory?.patient?.id
+      ) {
+        await this.syncDocumentsWithPatient(
+          updatedNote.clinicalHistory.patient.id,
+          updatedNote.id,
+          updatedNote.clinicalHistory.id,
+          updatedNote.clinicalHistory.specialty,
+          updatedNote.fecha,
+          updateClinicalHistoryNoteDto.documents || [],
+          user,
+        );
+      }
+
       // Registro de Auditoría
       const fullUser = await this.usersService.findOne(user.id);
       if (fullUser) {
@@ -241,9 +297,82 @@ export class ClinicalHistoryNoteService {
         );
       }
 
-      return await this.findOne(id, user);
+      return updatedNote;
     } catch (error) {
       ManagerError.createSignatureError(error.message);
+    }
+  }
+
+  async updateDocuments(
+    id: string,
+    documents: any[],
+    user: UserPayload,
+  ) {
+    try {
+      const note = await this.findOne(id, user);
+
+      await this.clinicalHistoryNoteRepository.update(
+        { id, isActive: true },
+        { documents: documents || [] } as any,
+      );
+
+      const clinicalHistory = note.clinicalHistory;
+      const patientId = clinicalHistory?.patient?.id;
+      if (patientId) {
+        await this.syncDocumentsWithPatient(
+          patientId,
+          note.id,
+          clinicalHistory.id,
+          clinicalHistory.specialty,
+          note.fecha,
+          documents || [],
+          user,
+        );
+      }
+
+      return await this.findOne(id, user);
+    } catch (error) {
+      if (error instanceof Error && 'getStatus' in error) throw error;
+      ManagerError.createSignatureError(error.message);
+    }
+  }
+
+  private async syncDocumentsWithPatient(
+    patientId: string,
+    noteId: string,
+    historyId: string,
+    specialty: string,
+    fecha: any,
+    noteDocuments: any[],
+    user: UserPayload,
+  ) {
+    try {
+      const patient = await this.patientService.findOne(patientId, user);
+      if (!patient) return;
+
+      const dateStr = fecha
+        ? typeof fecha === 'string'
+          ? fecha.split('T')[0]
+          : new Date(fecha).toISOString().split('T')[0]
+        : '';
+
+      // Filtrar documentos previos que pertenecían a esta nota
+      const currentPatientDocs = (Array.isArray(patient.documents) ? patient.documents : [])
+        .filter((d: any) => d && typeof d === 'object' && d.noteId !== noteId);
+
+      // Enriquecer los documentos con los datos de la nota e historia
+      const enrichedNoteDocs = (Array.isArray(noteDocuments) ? noteDocuments : []).map((doc: any) => ({
+        ...doc,
+        noteId,
+        noteDate: dateStr,
+        clinicalHistoryId: historyId,
+        clinicalHistorySpecialty: specialty,
+      }));
+
+      const updatedPatientDocs = [...currentPatientDocs, ...enrichedNoteDocs];
+      await this.patientService.updateDocuments(patientId, updatedPatientDocs, user);
+    } catch (err) {
+      this.logger.error('Error synchronizing note documents to patient:', err);
     }
   }
 
@@ -260,6 +389,19 @@ export class ClinicalHistoryNoteService {
           type: 'NOT_FOUND',
           message: 'Clinical history note not found',
         });
+      }
+
+      // Remover documentos de esta nota del paciente
+      if (note?.clinicalHistory?.patient?.id) {
+        await this.syncDocumentsWithPatient(
+          note.clinicalHistory.patient.id,
+          note.id,
+          note.clinicalHistory.id,
+          note.clinicalHistory.specialty,
+          note.fecha,
+          [],
+          user,
+        );
       }
 
       // Registro de Auditoría
