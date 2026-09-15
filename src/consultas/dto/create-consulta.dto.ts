@@ -7,6 +7,7 @@ import {
   IsInt,
   IsDateString,
   Min,
+  ValidateIf,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { TipoConsulta } from '../entities/consulta.entity';
@@ -38,6 +39,7 @@ export class CreateConsultaDto {
     example: 'uuid-del-doctor',
     description: 'ID del médico tratante (opcional si se infiere de la sesión)',
   })
+  @ValidateIf((o) => o.doctorId !== null && o.doctorId !== undefined && o.doctorId !== '')
   @IsUUID()
   @IsOptional()
   doctorId?: string;
@@ -46,6 +48,7 @@ export class CreateConsultaDto {
     example: 'uuid-de-enfermera',
     description: 'ID del enfermero/a evaluador/a responsable (opcional)',
   })
+  @ValidateIf((o) => o.nurseId !== null && o.nurseId !== undefined && o.nurseId !== '')
   @IsUUID()
   @IsOptional()
   nurseId?: string;
